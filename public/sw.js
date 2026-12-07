@@ -1,9 +1,8 @@
-const CACHE_NAME = 'toiminimi-flow-v2';
+const CACHE_NAME = 'toiminimi-flow-v3';
 
 const STATIC_ASSETS = [
   '/',
   '/index.html',
-  '/index.css',
   '/manifest.json',
   '/icons/icon.svg',
   '/fonts/Inter-VariableFont.ttf'
@@ -42,7 +41,11 @@ self.addEventListener('fetch', (event) => {
 
   // Only handle GET requests for our own origin or Google Fonts
   if (event.request.method !== 'GET') return;
-  if (!url.origin.includes(self.location.origin) && !url.origin.includes('fonts.googleapis.com') && !url.origin.includes('fonts.gstatic.com')) {
+  if (
+    url.origin !== self.location.origin &&
+    url.origin !== 'https://fonts.googleapis.com' &&
+    url.origin !== 'https://fonts.gstatic.com'
+  ) {
     return;
   }
 
