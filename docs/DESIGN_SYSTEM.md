@@ -137,41 +137,47 @@ All numerical, temporal, and financial values must adhere to the Finnish nationa
 
 ---
 
-## 7. Bilingual Hybrid Terminology Pattern & Vero Guidelines
+## 7. Bilingual Hybrid Terminology Pattern & Official Authority Guidelines
 
 ### Design Rationale: Why English UI + Official Finnish Terms?
-1. **Accessibility for Immigrant Entrepreneurs**: Over 30% of new toiminimi businesses in the Helsinki capital region and tech hubs are founded by non-native Finnish speakers. English UI makes the application accessible to developers, designers, Wolt couriers, and international consultants.
-2. **Statutory Alignment with OmaVero**: Sole traders must report their taxes in Finnish inside the official **MyTax (OmaVero)** portal. If the app only used English translations, users would be lost when trying to locate the matching box in OmaVero.
-3. **The Solution**: All essential financial and regulatory concepts use the **Bilingual Hybrid Pattern**: the English conceptual term is paired immediately with the official Finnish statutory term in parentheses, sub-labels, or badges.
+1. **Accessibility for International Entrepreneurs**: English UI makes the application accessible to non-native Finnish speakers operating a *toiminimi* in Finland.
+2. **Statutory Alignment with OmaVero**: Sole traders must report their taxes in Finnish or English inside the official **MyTax (OmaVero)** portal. Pairing the official English and Finnish terms helps users locate the exact matching section.
+3. **The Solution**: All essential financial and regulatory concepts use the **Official Bilingual Hybrid Pattern** (enforced in [`AGENTS.md`](../AGENTS.md)): both the English and Finnish terms must come from the responsible official Finnish authority.
 
-### Official Verohallinto Terminology Alignment Table
+### Official Authority Terminology Alignment Table
 
-| Application UI Term (English) | Official Finnish Statutory Term (Verohallinto) | Context / OmaVero Field |
-| :--- | :--- | :--- |
-| **Business Tax Return Form 5** | *Elinkeinotoiminnan veroilmoitus (Lomake 5)* | Annual statutory business return |
-| **Prepayment Tax** | *Ennakkovero* | Advance income tax installments |
-| **Additional Prepayment** | *Lisäennakko* | Voluntary top-up before Jan 15 to avoid interest |
-| **Back Tax / Residual Tax** | *Jäännösvero (Mätkyt)* | Unpaid tax assessed after final tax decision |
-| **Entrepreneur Relief** | *Yrittäjävähennys* | Statutory 5% tax-free deduction on profit (Line 380) |
-| **Net Turnover** | *Liikevaihto (ALV 0 %)* | Sales excluding VAT (Line 300) |
-| **Grants & Subsidies** | *Saadut tuet ja avustukset* | Starttiraha / TE-toimisto subsidies (Line 340) |
-| **Materials & Supplies** | *Aineet ja tarvikkeet* | Raw materials and physical supplies (Line 350) |
-| **Operating Expenses** | *Muut vähennyskelpoiset kulut* | Software, marketing, insurance, fees (Line 374) |
-| **Additional Deductions** | *Lisävähennykset* | Mileage log + Home office claims (Line 378) |
-| **Driver's Log (Mileage)** | *Ajopäiväkirja (Matkakulut)* | Personal car business trips (€0.55/km 2026) |
-| **Home Office Deduction** | *Työhuonevähennys* | Standard workspace tiers (€980 / €490 / €245) |
-| **Pension Insurance** | *YEL-vakuutus (Yrittäjän eläkevakuutus)* | Statutory self-employed pension |
-| **Value Added Tax (VAT)** | *Arvonlisävero (ALV)* | Indirect consumption tax |
-| **Standard VAT Rate** | *Yleinen arvonlisäverokanta (25,5 %)* | Goods and services since 1.9.2024 |
-| **Single-Entry Bookkeeping** | *Yhdenkertainen kirjanpito* | Cash-basis accounting permitted for toiminimi |
-| **Cash-Basis Accounting** | *Maksuperusteinen kirjanpito* | Income/expenses booked on transaction date |
-| **Safe to Withdraw** | *Turvallinen nostovara* | Real net profit minus tax reserves |
-| **Private Withdrawal** | *Yksityisotto* | Transfer from business bank to personal account |
-| **Business ID** | *Y-tunnus* | Finnish business registration number |
-| **Reference Number** | *Viitenumero* | Finnish national bank invoice reference |
-| **Due Date** | *Eräpäivä* | Last payment date of an invoice |
-| **Payment Terms** | *Maksuehto* | Payment window in days (e.g. 14 pv) |
-| **Payment Slip** | *Tilisiirtolomake* | Standard invoice bottom payment slip |
+| Official English Term | Official Finnish Term | Authority / Source | Context / Field |
+| :--- | :--- | :--- | :--- |
+| **Business tax return - Business operators and self-employed persons (Form 5)** | *Elinkeinotoiminnan veroilmoitus - liikkeen- tai ammatinharjoittaja (Lomake 5 / 3049)* | Verohallinto (`vero.fi`) | Annual statutory business tax return |
+| **Prepayment / Prepayments** | *Ennakkovero* | Verohallinto (`vero.fi`) | Advance income tax installments |
+| **Additional prepayment** | *Lisäennakko* | Verohallinto (`vero.fi`) | Voluntary top-up to reduce back taxes and interest |
+| **Back taxes** *(residual tax)* | *Jäännösvero* *(informal: mätkyt)* | Verohallinto (`vero.fi`) | Tax still owed after final tax assessment |
+| **Entrepreneur deduction** | *Yrittäjävähennys* | Verohallinto (`vero.fi`) | Automatic 5% deduction calculated by Vero (not entered manually) |
+| **Net sales** | *Liikevaihto (ALV 0 %)* | Verohallinto (`vero.fi`) | Regular sales revenue excluding VAT and discounts |
+| **Grants and subsidies** | *Saadut tuet ja avustukset* | Verohallinto (`vero.fi`) | Public grants (e.g. *starttiraha*), ALV 0 % |
+| **Start-up grant** | *Starttiraha* | Työmarkkinatori (`tyomarkkinatori.fi`) | Discretionary early-stage entrepreneur support |
+| **Materials and supplies** | *Aineet ja tarvikkeet* | Verohallinto (`vero.fi`) | Raw materials, goods, and supplies |
+| **Other deductible expenses** | *Muut vähennyskelpoiset kulut* | Verohallinto (`vero.fi`) | Software, marketing, insurance, fees, travel |
+| **Additional deductions** | *Lisävähennykset* | Verohallinto (`vero.fi`) | Temporary business trips & workspace deductions |
+| **Driver's log / Kilometre allowance** | *Ajopäiväkirja / Kilometrikorvaus* | Verohallinto (`vero.fi`) | Private car business trips (0,55 €/km in 2026) |
+| **Workspace deduction** | *Työhuonevähennys* | Verohallinto (`vero.fi`) | Formula tiers for sole traders (980 € / 490 € / 245 €) |
+| **Self-employed persons' pension insurance (YEL)** | *Yrittäjän eläkevakuutus (YEL-vakuutus)* | ETK (`etk.fi`) / `tyoelake.fi` | Statutory self-employed pension |
+| **Value added tax (VAT)** | *Arvonlisävero (ALV)* | Verohallinto (`vero.fi`) | Indirect consumption tax |
+| **General VAT rate (25,5 %)** | *Yleinen verokanta (25,5 %)* | Verohallinto (`vero.fi`) | Most goods and services since 1.9.2024 |
+| **Reduced VAT rate (13,5 % / 10 %)** | *Alennettu verokanta (13,5 % / 10 %)* | Verohallinto (`vero.fi`) | Food/books/transport (13,5 % from 1.1.2026); periodicals (10 %) |
+| **VAT reverse charge** | *Käännetty verovelvollisuus* | Verohallinto (`vero.fi`) | Buyer liable for VAT (EU B2B, construction) |
+| **Single-entry bookkeeping** | *Yhdenkertainen kirjanpito* | Finlex (`Kirjanpitolaki`) / `vero.fi` | Cash-basis daily tracking permitted for sole traders |
+| **Cash basis / Accrual basis** | *Maksuperuste / Suoriteperuste* | Verohallinto (`vero.fi`) | Recognition timing for bookkeeping and VAT |
+| **Private withdrawal** | *Yksityisotto* | Verohallinto (`vero.fi`) | Transfer from business account for personal use |
+| **Business ID** | *Y-tunnus* | PRH / YTJ (`prh.fi`, `ytj.fi`) | Official Finnish business registration number |
+| **Reference number** | *Viitenumero* | Finance Finland (`finanssiala.fi`) | Domestic bank invoice reference (7-3-1 check digit) |
+| **Due date** | *Eräpäivä* | Finance Finland / `vero.fi` | Last payment date of an invoice |
+| **Payment terms** | *Maksuehto* | `vero.fi` / Commercial invoicing | Payment window in days (e.g. 14 pv) |
+| **Credit transfer form** | *Tilisiirtolomake* | Finance Finland (`finanssiala.fi`) | Standard invoice bottom payment slip |
+
+> **App-specific concepts (no Finnish statutory bracket)**: `Safe to Withdraw` and `Tax Safe` are Toiminimi Flow product metrics, not official statutory terms. Do not pair them with Finnish statutory terms like *Yksityisotto* or *Verosuoja* as if they were official authority labels.
+
+> **Note on Form 5 numbering**: The official Finnish Tax Administration Form 5 (*3049*) uses named sections rather than corporate 3-digit box codes (`300`, `340`, `350`, `374`, `378`, `380` originate from software transfer schemas / Form 6B). The **entrepreneur deduction (*yrittäjävähennys*)** is calculated automatically by Vero and is not entered manually on Form 5.
 
 ### C. Clean English-First UI Invariant for Non-Tax Action Controls
 To prevent visual clutter and awkward compound translations:
@@ -179,7 +185,7 @@ To prevent visual clutter and awkward compound translations:
    - Standard actions, buttons, toolbars, and modal titles use concise, modern English (e.g., `Save Snapshot`, `Version History`, `Compare Changes`, `Restore Snapshot`, `Smart Merge`, `Download Backup`, `Choose File`, `Unsaved Changes`).
    - Do NOT force Finnish translations onto generic UI controls where English is universally understood by creators and developers.
 2. **Finnish Reserved Strictly for Statutory / Tax Concepts**:
-   - Finnish terminology is preserved where it directly relates to legal, accounting, or governmental compliance (e.g., `OmaVero`, `ALV`, `Form 5 / Lomake 5`, `Line 378`, `Y-tunnus`, `Viitenumero`, `YEL`, `Starttiraha`, `Maksuperusteinen`).
+   - Finnish terminology is preserved where it directly relates to legal, accounting, or governmental compliance (e.g., `OmaVero`, `ALV`, `Form 5 / Lomake 5`, `Y-tunnus`, `Viitenumero`, `YEL`, `Starttiraha`, `Maksuperuste`).
 3. **Dynamic State-Driven Actions (IDE / Git Paradigm)**:
    - Action buttons like `Save Snapshot` behave dynamically like a modern IDE or Git commit trigger:
      - **Dirty State (`dirtyCount > 0`)**: Visually prominent, highlighted with change counter (e.g., `Save Snapshot · 3`) and interactive.

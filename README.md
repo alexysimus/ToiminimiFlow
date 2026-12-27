@@ -74,25 +74,25 @@ Toiminimi Flow is designed with a strict **privacy-first, zero-knowledge** philo
   - Professional PDF invoice export with official bank transfer slip (*tilisiirtolomake*) at the bottom.
 - **The "Toiminimi Tax Safe" (*Verosuoja*)**:
   - Real-time calculation of **Safe-to-Withdraw Cash (*Turvallinen nostovara*)**.
-  - Automatically isolates deductible business expenses and reserves both VAT payable and personal income tax buffer, preventing unexpected year-end tax shocks (*jäännösvero / mätkyt*).
+  - Automatically isolates deductible business expenses and reserves both VAT payable and personal income tax buffer, preventing unexpected year-end back taxes (*jäännösvero*).
 - **Form 5 Assistant (*Lomake 5 -apuri*)**:
-  - Automatically maps your transactions to official Finnish Tax Administration (Vero) Form 5 lines:
-    - **Line 300**: Net Turnover (*Liikevaihto ALV 0%*)
-    - **Line 340**: Grants & Subsidies (*Saadut tuet ja avustukset*, Starttiraha)
-    - **Line 350**: Materials & Supplies (*Aineet ja tarvikkeet*)
-    - **Line 374**: Operating Expenses (*Muut vähennyskelpoiset kulut*, including payment gateway fees)
-    - **Line 378**: Additional Deductions (*Lisävähennykset* - Mileage & Home Office)
-    - **Line 380**: **5% Entrepreneur Relief (*Yrittäjävähennys*)** automatically deducted from positive business profit!
+  - Automatically maps your transactions to official Finnish Tax Administration (Vero) Form 5 sections:
+    - **Net sales** (*Liikevaihto ALV 0%*)
+    - **Grants and subsidies** (*Saadut tuet ja avustukset*, Starttiraha)
+    - **Materials and supplies** (*Aineet ja tarvikkeet*)
+    - **Other deductible expenses** (*Muut vähennyskelpoiset kulut*, including payment gateway fees)
+    - **Additional deductions** (*Lisävähennykset* - Mileage & Home Office)
+    - **5% Entrepreneur deduction (*Yrittäjävähennys*)**: Calculated automatically by the Finnish Tax Administration (Vero) from positive business profit!
   - 1-click clipboard copy buttons with Finnish comma decimal notation for pasting directly into MyTax (*OmaVero*).
 - **Driver's Log (*Ajopäiväkirja*)**:
   - Log business travel in personal vehicles (date, route, kilometers, purpose, passengers).
-  - Automatically computes Form 5 Line 378 deductions using statutory 2026 rates (**€0.55 / km** + **€0.04 / passenger**).
+  - Automatically computes Form 5 additional deductions using statutory 2026 rates (**€0.55 / km** + **€0.04 / passenger**).
 - **Home Office Deduction (*Työhuonevähennys*)**:
   - Toggle between statutory standard deduction tiers (Tier 1: €980 for >50% remote work; Tier 2: €490 for 25–50%; Tier 3: €245 for occasional) or actual expenses.
 - **Merchant & POS Settlements**:
   - Record payouts from card terminals and payment gateways (Zettle, SumUp, Stripe, Wolt, Foodora) tracking gross sales and deductible commission fees.
 - **Tax Calendar Sync (.ics)**:
-  - Computes statutory deadlines for VAT, Form 5, prepayment tax (*ennakkovero*), and additional prepayment (*lisäennakko*).
+  - Computes statutory deadlines for VAT, Form 5, prepayments (*ennakkovero*), and additional prepayment (*lisäennakko*).
   - Export standard RFC 5545 `.ics` iCalendar files with built-in alarms (7 days and 2 days before) for Google Calendar, Apple Calendar, and Outlook.
 - **Apple HIG & Cross-OS Ergonomics**:
   - Touch-friendly 44×44px minimum targets, spring drag gestures, and pull-to-refresh with subtle haptic vibration.
@@ -123,12 +123,12 @@ export const VERO_CONSTANTS = {
   HOME_OFFICE_TIER_1: 980,                    // Over 50% home working days
   HOME_OFFICE_TIER_2: 490,                    // 25% - 50% home working days
   HOME_OFFICE_TIER_3: 245,                    // Occasional remote work
-  STANDARD_VAT_RATE: 25.5,                    // Standard VAT in Finland (since 1.9.2024)
+  STANDARD_VAT_RATE: 25.5,                    // General VAT rate in Finland (since 1.9.2024)
   REDUCED_VAT_RATE_2026: 13.5,                // 2026 reduced VAT
   VAT_EXEMPTION_THRESHOLD: 20000,             // Small business threshold (€20,000)
   YEL_MANDATORY_THRESHOLD: 9423.09,           // 2026 statutory minimum annual YEL income
   UNEMPLOYMENT_SECURITY_THRESHOLD_2026: 15481,// 2026 Kela / Yrittäjäkassa threshold
-  ENTREPRENEURIAL_DEDUCTION_RATE: 0.05        // 5% Entrepreneur Relief (Yrittäjävähennys)
+  ENTREPRENEURIAL_DEDUCTION_RATE: 0.05        // 5% Entrepreneur deduction (Yrittäjävähennys)
 };
 ```
 
@@ -187,7 +187,7 @@ Because Toiminimi Flow runs completely client-side in Tier 1, it costs **€0 / 
 - [ ] **ISO 11649 RF Reference Generator**: 1-click toggle between domestic Finnish *viitenumero* and international `RF` references.
 - [ ] **Periodic VAT Return Helper**: Dedicated quarterly/monthly OmaVero ALV modal for Box 301, Box 307, and Box 308.
 - [ ] **Tier 2 Firebase Integration**: Google & Apple Sign-In, and personal cloud storage sync for receipts.
-- [ ] **Asset Depreciation (*Poistot*)**: Tracking capital investments over €1,200 depreciated at 25% reducing balance on Form 5 Line 372.
+- [ ] **Asset Depreciation (*Poistot*)**: Tracking capital investments over €1,200 depreciated at 25% reducing balance under Form 5 depreciation.
 
 ---
 
@@ -205,7 +205,7 @@ Contributions, bug reports, and feature requests are very welcome!
 
 ## ⚖️ Legal Disclaimer
 
-*Flow Toiminimi is an independent open-source software project and calculation aid. It is not affiliated with or endorsed by the Finnish Tax Administration (Verohallinto / Vero). This software is provided for informational and record-keeping purposes and does not constitute formal legal, accounting, or tax advice. Always review your final figures in MyTax (OmaVero) before official submission.*
+*Toiminimi Flow is an independent open-source software project and calculation aid. It is not affiliated with or endorsed by the Finnish Tax Administration (Verohallinto / Vero). This software is provided for informational and record-keeping purposes and does not constitute formal legal, accounting, or tax advice. Always review your final figures in MyTax (OmaVero) before official submission.*
 
 ---
 

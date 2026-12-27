@@ -60,7 +60,7 @@ graph TD
     end
 
     subgraph Modals ["Specialized Assisted Modals"]
-        F5Modal["Form5AssistantModal.tsx (OmaVero Line 300-380 Helper)"]
+        F5Modal["Form5AssistantModal.tsx (Form 5 Helper)"]
         PrepModal["PrepaymentGuideModal.tsx (Ennakkovero Guide)"]
         SettModal["SalesSettlementModal.tsx (Card/POS Payouts)"]
     end
@@ -155,7 +155,7 @@ Under Chapter 7 of the Finnish Accounting Act (*Kirjanpitolaki*) and the Busines
 flowchart TD
     Browser["Client Browser / WebView"]
     SW["Service Worker (public/sw.js)"]
-    CacheStorage["Browser Cache Storage ('flow-toiminimi-v1')"]
+    CacheStorage["Browser Cache Storage ('toiminimi-flow-v3')"]
     Net["Network / CDN"]
     LocalStorage["On-Device LocalStorage (Encrypted JSON Ledger)"]
 
@@ -203,7 +203,7 @@ flowchart LR
 ```
 
 ### 1. Centralized Brand & Metadata Hub (`config/brand.ts`)
-- Manages creator attribution, Ko-fi coffee sponsorship links, GitHub repository URLs, and custom production domains (`toiminimiflow.fi`).
+- Manages creator attribution, Ko-fi coffee sponsorship links, GitHub repository URLs, and instance production domains (configured via `VITE_APP_URL`, e.g., `example.fi`).
 - Contains reactive getters (`isCustomDomainConfigured`, `hasSponsorLink`) ensuring UI cards gracefully hide or display sponsor links without code edits.
 
 ### 2. Tier 2 Firebase Authentication Blueprint (Planned)
