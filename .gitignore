@@ -18,12 +18,14 @@ dist-ssr
 .env
 .env.*
 !.env.example
+.firebaserc
 service-account*.json
 *.p8
 *.key
 *.pem
 
-# AI Studio & IDE Caches
+# AI Studio, Local Agent Rules & IDE Caches
+AGENTS.md
 .aistudio
 .gemini
 .system_generated
@@ -36,6 +38,8 @@ AI_WRITING_PERSONA.md
 
 # Local data backups & exports
 *.backup.json
+*backup*.json
+*snapshot*.json
 *varmuuskopio*.json
 
 # Editor directories and files
