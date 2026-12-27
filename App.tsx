@@ -71,13 +71,13 @@ const App: React.FC = () => {
     switch (tab) {
       case Tab.DASHBOARD: return 'Dashboard';
       case Tab.TAXES: return 'VAT & Taxes';
-      case Tab.DEDUCTIONS: return 'Deductions & Travel (378)';
+      case Tab.DEDUCTIONS: return 'Deductions & Travel';
       case Tab.INVOICE: return 'New Invoice';
       case Tab.EXPENSE: return 'Add Expense';
       case Tab.CUSTOMERS: return 'Customers';
       case Tab.BUSINESS: return 'Business Details';
       case Tab.BACKUP: return 'Backup & Export';
-      default: return 'Flow Toiminimi';
+      default: return 'Toiminimi Flow';
     }
   };
 
@@ -154,7 +154,7 @@ const App: React.FC = () => {
           <nav className="flex-1 space-y-1 overflow-y-auto">
             <DesktopNavItem tab={Tab.DASHBOARD} icon={LayoutDashboard} label="Dashboard" />
             <DesktopNavItem tab={Tab.TAXES} icon={ShieldCheck} label="VAT & Taxes" badge="Vero" />
-            <DesktopNavItem tab={Tab.DEDUCTIONS} icon={Car} label="Deductions & Travel" badge="Line 378" />
+            <DesktopNavItem tab={Tab.DEDUCTIONS} icon={Car} label="Deductions & Travel" badge="Form 5" />
 
             <div className="my-3 border-t border-slate-100 mx-2"></div>
             
@@ -302,8 +302,8 @@ const App: React.FC = () => {
       <BottomSheet
         isOpen={isMoreSheetOpen}
         onClose={() => setIsMoreSheetOpen(false)}
-        title="Flow Toiminimi"
-        subtitle="Sole Trader accounting tools & settings"
+        title="Toiminimi Flow"
+        subtitle="Sole trader accounting tools & settings"
       >
         <div className="space-y-4">
           {/* Inset Grouped Section: Accounting Features */}
@@ -318,7 +318,7 @@ const App: React.FC = () => {
                 </div>
                 <div>
                   <span className="text-sm font-semibold text-slate-900 block">Deductions & Travel</span>
-                  <span className="text-xs text-slate-500">Driver's log, home office (Form 5 line 378)</span>
+                  <span className="text-xs text-slate-500">Driver's log, workspace deduction (Form 5)</span>
                 </div>
               </div>
               <ChevronRight size={18} className="text-slate-400" />

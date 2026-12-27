@@ -540,7 +540,7 @@ const DataBackup: React.FC = () => {
                 Zero-Quota Receipt Storage
               </span>
               <h3 className="text-base font-bold text-slate-900 tracking-tight truncate">
-                Local Receipts Folder (Kansio)
+                Local Receipts Folder
               </h3>
             </div>
           </div>

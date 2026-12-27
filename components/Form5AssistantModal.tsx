@@ -93,9 +93,9 @@ export const Form5AssistantModal: React.FC<Form5AssistantModalProps> = ({
             </div>
             <ol className="text-xs text-slate-700 space-y-1.5 list-decimal list-inside pl-0.5 leading-relaxed">
               <li>Log in to <strong>MyTax</strong> at <a href={VERO_LINKS.OMAVERO} target="_blank" rel="noopener noreferrer" className="text-[#003580] font-semibold underline">vero.fi/mytax</a> using your online banking codes or Mobile Certificate.</li>
-              <li>Under your sole proprietorship (toiminimi), click: <strong>Business tax return for self-employed individuals (Tax return form 5)</strong>.</li>
-              <li>Copy each calculated figure below directly into the corresponding box in MyTax using the <strong>Copy</strong> buttons.</li>
-              <li>Important: All amounts must be reported <strong>net of VAT (VAT 0%)</strong> if you are registered for VAT.</li>
+              <li>Under your business (toiminimi), open: <strong>Business tax return - Business operators and self-employed persons (Form 5)</strong>.</li>
+              <li>Copy each calculated figure below into the matching named section in MyTax using the <strong>Copy</strong> buttons.</li>
+              <li>Important: All amounts must be reported <strong>net of VAT (ALV 0 %)</strong> if you are registered for VAT.</li>
             </ol>
             <div className="pt-1 flex flex-wrap items-center gap-3 text-[11px] text-slate-600">
               <a 
@@ -120,18 +120,18 @@ export const Form5AssistantModal: React.FC<Form5AssistantModalProps> = ({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {/* Box 300: Liikevaihto */}
+              {/* Net sales: Liikevaihto */}
               <div className="p-4 bg-slate-50/80 border border-slate-200/80 rounded-2xl space-y-3 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-xs font-bold text-[#003580] bg-blue-100/70 px-2.5 py-1 rounded-lg">
-                      Box 300 / 3000
+                      Form 5 · Income
                     </span>
-                    <span className="text-xs text-slate-500 font-medium">VAT 0%</span>
+                    <span className="text-xs text-slate-500 font-medium">ALV 0 %</span>
                   </div>
-                  <h4 className="font-bold text-base text-slate-900 mt-1.5">Net Turnover (Liikevaihto)</h4>
+                  <h4 className="font-bold text-base text-slate-900 mt-1.5">Net Sales (Liikevaihto)</h4>
                   <p className="text-xs text-slate-500 leading-relaxed mt-0.5">
-                    Total sales from invoices and card terminal / platform settlements excluding VAT.
+                    Regular sales revenue from invoices and card terminal / platform settlements excluding VAT and discounts.
                   </p>
                 </div>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
@@ -157,18 +157,18 @@ export const Form5AssistantModal: React.FC<Form5AssistantModalProps> = ({
                 </div>
               </div>
 
-              {/* Box 340: Saadut avustukset ja tuet */}
+              {/* Grants and subsidies */}
               <div className="p-4 bg-slate-50/80 border border-slate-200/80 rounded-2xl space-y-3 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-xs font-bold text-[#003580] bg-blue-100/70 px-2.5 py-1 rounded-lg">
-                      Box 340 / 3400
+                      Form 5 · Income
                     </span>
-                    <span className="text-xs text-slate-500 font-medium">VAT 0%</span>
+                    <span className="text-xs text-slate-500 font-medium">ALV 0 %</span>
                   </div>
-                  <h4 className="font-bold text-base text-slate-900 mt-1.5">Subsidies and Grants (Saadut tuet)</h4>
+                  <h4 className="font-bold text-base text-slate-900 mt-1.5">Grants and Subsidies (Saadut tuet ja avustukset)</h4>
                   <p className="text-xs text-slate-500 leading-relaxed mt-0.5">
-                    Start-up grant (Starttiraha) or development subsidies. Taxable business income, not subject to VAT.
+                    Start-up grant (starttiraha) or public subsidies. Taxable business income, not subject to VAT.
                   </p>
                 </div>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
@@ -206,16 +206,16 @@ export const Form5AssistantModal: React.FC<Form5AssistantModalProps> = ({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {/* Box 350: Aineet ja tarvikkeet */}
+              {/* Materials and supplies */}
               <div className="p-4 bg-slate-50/80 border border-slate-200/80 rounded-2xl space-y-3 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-xs font-bold text-[#003580] bg-blue-100/70 px-2.5 py-1 rounded-lg">
-                      Box 350 / 3500
+                      Form 5 · Expenses
                     </span>
                     <span className="text-xs text-slate-500 font-medium">Net purchases</span>
                   </div>
-                  <h4 className="font-bold text-base text-slate-900 mt-1.5">Materials, Supplies & Goods (Aineet)</h4>
+                  <h4 className="font-bold text-base text-slate-900 mt-1.5">Materials and Supplies (Aineet ja tarvikkeet)</h4>
                   <p className="text-xs text-slate-500 leading-relaxed mt-0.5">
                     Raw materials, goods purchased for resale, or direct production supplies (excluding VAT).
                   </p>
@@ -243,16 +243,16 @@ export const Form5AssistantModal: React.FC<Form5AssistantModalProps> = ({
                 </div>
               </div>
 
-              {/* Box 374: Muut vähennyskelpoiset kulut */}
+              {/* Other deductible expenses */}
               <div className="p-4 bg-slate-50/80 border border-slate-200/80 rounded-2xl space-y-3 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-xs font-bold text-[#003580] bg-blue-100/70 px-2.5 py-1 rounded-lg">
-                      Box 374 / 3740
+                      Form 5 · Expenses
                     </span>
                     <span className="text-xs text-slate-500 font-medium">Net expenses</span>
                   </div>
-                  <h4 className="font-bold text-base text-slate-900 mt-1.5">Other Operating Expenses (Muut kulut)</h4>
+                  <h4 className="font-bold text-base text-slate-900 mt-1.5">Other Deductible Expenses (Muut vähennyskelpoiset kulut)</h4>
                   <p className="text-xs text-slate-500 leading-relaxed mt-0.5">
                     Software, IT tools, telephone, internet, marketing, insurance, accounting, and Stripe/payment gateway fees.
                   </p>
@@ -296,12 +296,12 @@ export const Form5AssistantModal: React.FC<Form5AssistantModalProps> = ({
                 <div>
                   <div className="flex items-center space-x-2">
                     <span className="font-mono text-xs font-bold text-[#003580] bg-blue-100/70 px-2.5 py-1 rounded-lg">
-                      Box 378
+                      Form 5 · Deductions
                     </span>
-                    <span className="font-bold text-base text-slate-900">Total Additional Deductions (Lisävähennykset)</span>
+                    <span className="font-bold text-base text-slate-900">Additional Deductions (Lisävähennykset)</span>
                   </div>
                   <p className="text-xs text-slate-500 mt-1">
-                    Combined driver's log kilometre allowance and home office workspace deduction.
+                    Combined driver's log kilometre allowance and workspace deduction.
                   </p>
                 </div>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 sm:pt-0">
@@ -331,8 +331,8 @@ export const Form5AssistantModal: React.FC<Form5AssistantModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-slate-200/70 text-xs">
                 <div className="bg-white p-3 rounded-xl border border-slate-200/60 flex justify-between items-center">
                   <div>
-                    <span className="font-semibold text-slate-800 block text-xs">Driver's Log Allowance</span>
-                    <span className="text-xs text-slate-500">€0.55/km (2026 statutory rate)</span>
+                    <span className="font-semibold text-slate-800 block text-xs">Driver's Log Kilometre Allowance</span>
+                    <span className="text-xs text-slate-500">0,55 €/km (2026 rate)</span>
                   </div>
                   <span className="font-mono font-bold text-slate-900 tabular-nums text-xs sm:text-sm">
                     {formatFinnishCurrency(form5.mileageDeduction)}
@@ -341,8 +341,8 @@ export const Form5AssistantModal: React.FC<Form5AssistantModalProps> = ({
 
                 <div className="bg-white p-3 rounded-xl border border-slate-200/60 flex justify-between items-center">
                   <div>
-                    <span className="font-semibold text-slate-800 block text-xs">Home Office Deduction</span>
-                    <span className="text-xs text-slate-500">Standard formula or actual expenses</span>
+                    <span className="font-semibold text-slate-800 block text-xs">Workspace Deduction (Työhuonevähennys)</span>
+                    <span className="text-xs text-slate-500">Formula tiers or actual expenses</span>
                   </div>
                   <span className="font-mono font-bold text-slate-900 tabular-nums text-xs sm:text-sm">
                     {formatFinnishCurrency(form5.homeOfficeDeduction)}
@@ -359,27 +359,27 @@ export const Form5AssistantModal: React.FC<Form5AssistantModalProps> = ({
                 4. Final Taxable Business Income
               </span>
               <span className="text-[10px] bg-slate-800 text-emerald-400 font-semibold px-2 py-0.5 rounded self-start sm:self-auto">
-                Automatic 5% Entrepreneur Relief
+                Automatic 5 % Entrepreneur Deduction
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div className="p-3 bg-slate-800/80 rounded-xl space-y-1">
-                <span className="text-[10px] text-slate-400 block">Business Profit before relief</span>
+                <span className="text-[10px] text-slate-400 block">Business income before deduction</span>
                 <span className="text-base font-bold font-mono tabular-nums text-slate-100">
                   {formatFinnishCurrency(form5.businessResult)}
                 </span>
               </div>
 
               <div className="p-3 bg-slate-800/80 rounded-xl space-y-1">
-                <span className="text-[10px] text-emerald-300 block">Entrepreneur Relief 5% (Box 380)</span>
+                <span className="text-[10px] text-emerald-300 block">Entrepreneur deduction 5 % (Yrittäjävähennys)</span>
                 <span className="text-base font-bold font-mono tabular-nums text-emerald-400">
                   - {formatFinnishCurrency(form5.yrittajaVahennys)}
                 </span>
               </div>
 
               <div className="p-3 bg-slate-800/80 rounded-xl space-y-1 border border-emerald-500/30">
-                <span className="text-[10px] text-slate-300 font-semibold block">Taxable Business Income (95%)</span>
+                <span className="text-[10px] text-slate-300 font-semibold block">Taxable Business Income (95 %)</span>
                 <span className="text-base font-bold font-mono tabular-nums text-white">
                   {formatFinnishCurrency(form5.taxableBusinessIncome)}
                 </span>
@@ -389,7 +389,7 @@ export const Form5AssistantModal: React.FC<Form5AssistantModalProps> = ({
             <div className="p-3 bg-slate-800/50 rounded-xl text-xs text-slate-300 flex items-start space-x-2">
               <Info size={16} className="text-sky-400 shrink-0 mt-0.5" />
               <div className="leading-relaxed text-[11px] sm:text-xs">
-                <strong>Official Tax Administration rule:</strong> The Finnish Tax Administration (Vero) automatically calculates and deducts the 5% entrepreneur relief from positive business income. You do not need to enter this figure manually in MyTax.
+                <strong>Official Tax Administration rule:</strong> The Finnish Tax Administration (Verohallinto) calculates and applies the 5 % entrepreneur deduction (<em>yrittäjävähennys</em>) automatically on positive business income. Do not enter it manually on Form 5.
               </div>
             </div>
           </div>

@@ -58,7 +58,7 @@ const BusinessInfoForm: React.FC = () => {
             Business Profile & Tax Settings
           </span>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-            Business Details (Omat yritystiedot)
+            Business Details
           </h1>
         </div>
 
@@ -83,12 +83,12 @@ const BusinessInfoForm: React.FC = () => {
         <div className="space-y-4">
           <h3 className="text-xs font-bold text-[#003580] uppercase tracking-wider flex items-center space-x-2">
             <Building className="text-[#003580]" size={16} />
-            <span>Sole Trader Details (Toiminimi)</span>
+            <span>Business Operator Details (Toiminimi)</span>
           </h3>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
             <div className="md:col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Official Business Name (Toiminimen nimi) *</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Official Business Name *</label>
               <input 
                 value={info.name}
                 onChange={(e) => setInfo({...info, name: e.target.value})}
@@ -143,7 +143,7 @@ const BusinessInfoForm: React.FC = () => {
         <div className="space-y-4 pt-4 border-t border-slate-100">
           <h3 className="text-xs font-bold text-[#003580] uppercase tracking-wider flex items-center space-x-2">
             <ShieldCheck className="text-[#003580]" size={16} />
-            <span>Taxation & VAT Settings (Verohallinto)</span>
+            <span>Taxation & VAT Settings</span>
           </h3>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
@@ -176,7 +176,7 @@ const BusinessInfoForm: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Assessed Prepayment Tax (€/year)</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Assessed Prepayments (€/year)</label>
               <div className="relative">
                 <input 
                   type="number"
@@ -197,7 +197,7 @@ const BusinessInfoForm: React.FC = () => {
           <div className="flex justify-between items-center">
             <h3 className="text-xs font-bold text-[#003580] uppercase tracking-wider flex items-center space-x-2">
               <CreditCard className="text-[#003580]" size={16} />
-              <span>Billing Bank Accounts (IBAN)</span>
+              <span>Bank Accounts (IBAN)</span>
             </h3>
             <button 
               onClick={addBankAccount}

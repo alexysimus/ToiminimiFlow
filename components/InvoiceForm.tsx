@@ -171,11 +171,11 @@ const InvoiceForm: React.FC = () => {
 
   const handleSave = () => {
     if (!invoice.recipientName.trim()) {
-      alert("Syötä asiakkaan nimi (Recipient Name).");
+      alert("Please enter the recipient name.");
       return;
     }
     if (invoice.items.length === 0) {
-      alert("Lisää vähintään yksi laskurivi (Services/Products).");
+      alert("Please add at least one invoice line item.");
       return;
     }
 
@@ -354,7 +354,7 @@ const InvoiceForm: React.FC = () => {
 
           <div className="space-y-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Finnish Reference Number (Viitenumero)</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Reference Number (Viitenumero)</label>
               <input 
                 type="text" 
                 value={invoice.referenceNumber}
@@ -379,11 +379,11 @@ const InvoiceForm: React.FC = () => {
             <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/70 text-xs text-slate-600 space-y-1">
               <div className="flex justify-between">
                 <span>IBAN:</span>
-                <span className="font-mono tabular-nums font-semibold text-slate-900">{formatFinnishIban(invoice.senderIban) || '—'}</span>
+                <span className="font-mono tabular-nums font-semibold text-slate-900">{formatFinnishIban(invoice.senderIban) || '-'}</span>
               </div>
               <div className="flex justify-between">
                 <span>BIC:</span>
-                <span className="font-mono text-slate-700">{invoice.senderBic || '—'}</span>
+                <span className="font-mono text-slate-700">{invoice.senderBic || '-'}</span>
               </div>
             </div>
           </div>
@@ -460,10 +460,10 @@ const InvoiceForm: React.FC = () => {
                     onChange={(e) => updateItem(index, 'vatRate', parseFloat(e.target.value))} 
                     className="w-full bg-white border border-slate-200 rounded-xl px-2 py-2 text-base sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#003580] min-h-[44px]"
                   >
-                    <option value={25.5}>25.5% (Standard 2026)</option>
-                    <option value={13.5}>13.5% (Reduced 2026)</option>
-                    <option value={10}>10% (Books, periodicals)</option>
-                    <option value={0}>0% (Zero-rate / Intra-EU)</option>
+                    <option value={25.5}>25,5 % (General VAT rate)</option>
+                    <option value={13.5}>13,5 % (Reduced VAT rate)</option>
+                    <option value={10}>10 % (Periodicals)</option>
+                    <option value={0}>0 % (Zero rate / Reverse charge)</option>
                   </select>
                 </div>
               </div>

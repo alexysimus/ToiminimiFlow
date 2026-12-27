@@ -12,7 +12,7 @@ export const VERO_CONSTANTS = {
   HOME_OFFICE_TIER_1: 980,                // 980 €/yr (>50% remote work - Retained for sole traders / toiminimi in 2026!)
   HOME_OFFICE_TIER_2: 490,                // 490 €/yr (25% - 50% remote work)
   HOME_OFFICE_TIER_3: 245,                // 245 €/yr (Occasional remote work)
-  STANDARD_VAT_RATE: 25.5,                // 25.5% (Standard VAT in Finland since 1.9.2024)
+  STANDARD_VAT_RATE: 25.5,                // 25.5% (General VAT rate in Finland since 1.9.2024)
   REDUCED_VAT_RATE_2026: 13.5,            // 13.5% (Food, restaurants, books, transport, accommodation from 1.1.2026)
   NEWSPAPER_VAT_RATE: 10,                 // 10% (Subscribed newspapers & periodicals)
   VAT_EXEMPTION_THRESHOLD: 20000,         // 20 000 € (Small business threshold / Vähäisen toiminnan alaraja 2026)
@@ -21,7 +21,7 @@ export const VERO_CONSTANTS = {
   YEL_MANDATORY_THRESHOLD: 9423.09,       // 9 423,09 €/yr (Official statutory minimum annual YEL income 2026)
   YEL_UNEMPLOYMENT_THRESHOLD_2026: 15481, // 15 481 €/yr (Statutory threshold for Yrittäjäkassa & Kela unemployment allowance)
   YEL_BASE_RATE_2026: 24.4,               // 24.4% (Standard YEL rate; 22% discount for first 48 months = 19.032%)
-  ENTREPRENEURIAL_DEDUCTION_RATE: 0.05    // 5% Entrepreneur Relief (Yrittäjävähennys)
+  ENTREPRENEURIAL_DEDUCTION_RATE: 0.05    // 5% Entrepreneur deduction (Yrittäjävähennys)
 };
 
 /**
@@ -50,28 +50,28 @@ export interface VatRateOption {
 export const OFFICIAL_VAT_RATES_2026: VatRateOption[] = [
   {
     rate: 25.5,
-    label: '25.5 % - Standard VAT Rate',
+    label: '25.5 % - General VAT rate',
     categoryTag: 'Services, consulting, general goods',
-    description: 'Standard VAT rate in Finland (IT services, consulting, general sales)',
+    description: 'General VAT rate in Finland (IT services, consulting, general sales)',
     isStandard: true
   },
   {
     rate: 13.5,
-    label: '13.5 % - Reduced VAT Rate (2026)',
+    label: '13.5 % - Reduced VAT rate (2026)',
     categoryTag: 'Food, restaurants, books, transport, accommodation',
     description: 'Effective 1.1.2026 for groceries, restaurant meals, books, passenger transport, and accommodation'
   },
   {
     rate: 10,
-    label: '10 % - Reduced VAT Rate',
+    label: '10 % - Reduced VAT rate',
     categoryTag: 'Newspapers & periodicals',
     description: 'Applies to subscribed and single-copy newspapers and magazines'
   },
   {
     rate: 0,
-    label: '0 % - Zero Rate / Tax Exempt',
-    categoryTag: 'International B2B, exports, grants (Starttiraha)',
-    description: 'Reverse charge B2B EU sales, export sales, and start-up subsidies'
+    label: '0 % - Zero rate / Tax-exempt',
+    categoryTag: 'International B2B, exports, start-up grant (starttiraha)',
+    description: 'VAT reverse charge B2B EU sales, export sales, and start-up grants'
   }
 ];
 
@@ -214,7 +214,7 @@ export const veroTaxEngine = {
     const expensesCount = yearExpenses.length;
     let grantsAndSubsidies = 0;
     let materialsSuppliesNet = 0;
-    let operatingExpensesNet = settlementFees; // Payment gateway fees belong to Form 5 Line 374
+    let operatingExpensesNet = settlementFees; // Payment gateway fees belong to Form 5 Other deductible expenses
     let totalExpensesGross = 0;
     let vatPaidOnPurchases = 0;
 
@@ -222,7 +222,7 @@ export const veroTaxEngine = {
       exp.items.forEach(item => {
         const amount = item.amount || 0;
         if (item.category === ExpenseCategory.GRANT) {
-          // Grants (Starttiraha) are taxable business income (Form 5 Line 340), NOT deductible business expenses, ALV 0%
+          // Grants (Starttiraha) are taxable business income (Form 5 Grants and subsidies), NOT deductible business expenses, ALV 0%
           grantsAndSubsidies += amount;
         } else {
           totalExpensesGross += amount;
@@ -245,12 +245,12 @@ export const veroTaxEngine = {
     const totalGrossIncome = turnoverGross + grantsAndSubsidies;
     const totalNetIncome = turnoverNet + grantsAndSubsidies;
 
-    // 5. Additional Deductions (Form 5 Line 378: Mileage + Home Office)
+    // 5. Additional Deductions (Form 5: Mileage + Home Office)
     const { totalKm: mileageKm, totalDeduction: mileageDeduction } = veroTaxEngine.getMileageDeductionTotal(mileageEntries, financialYear);
     const homeOfficeDeduction = veroTaxEngine.getHomeOfficeAmount(homeOffice);
     const totalLisavahennykset = mileageDeduction + homeOfficeDeduction;
 
-    // 6. Business Results & 5% Entrepreneur Relief (Yrittäjävähennys Line 380)
+    // 6. Business Results & 5% Entrepreneur deduction (Yrittäjävähennys, calculated automatically by Vero)
     const operatingProfitNet = Math.max(0, totalNetIncome - totalDirectExpensesNet);
     const businessResult = Math.max(0, operatingProfitNet - totalLisavahennykset);
     const yrittajaVahennys = businessResult > 0 ? businessResult * VERO_CONSTANTS.ENTREPRENEURIAL_DEDUCTION_RATE : 0;
@@ -393,7 +393,7 @@ export const veroTaxEngine = {
   ): TaxDeadline[] => {
     const deadlines: TaxDeadline[] = [];
 
-    // 1. Additional Prepayment (Lisäennakko)
+    // 1. Additional prepayment (Lisäennakko)
     const lisaennakkoDue = `${year + 1}-01-15`;
     deadlines.push({
       id: 'lisaennakko',
@@ -402,22 +402,22 @@ export const veroTaxEngine = {
       dueDate: lisaennakkoDue,
       type: 'income_tax',
       estimatedAmount: Math.max(0, estimatedIncomeTax - (settings.prepaymentTaxAssessed || 0)),
-      description: 'Pay additional prepayment in MyTax (OmaVero) by January 15 to avoid paying interest on higher-than-expected profit.',
+      description: 'Request and pay an additional prepayment in MyTax (OmaVero) by January 15 to reduce back taxes (jäännösvero) and interest.',
       status: veroTaxEngine.resolveDeadlineStatus(lisaennakkoDue),
       veroUrl: VERO_LINKS.PREPAYMENT_TAX
     });
 
-    // 2. VAT Return (Arvonlisäveroilmoitus)
+    // 2. VAT return (Arvonlisäveroilmoitus)
     if (settings.vatPeriod === 'year') {
       const due = `${year + 1}-02-28`;
       deadlines.push({
         id: 'vat_yearly',
-        title: `Annual VAT Return ${year} (Vuosi-ilmoitus)`,
-        finnishTitle: `Annual VAT Return ${year} (Vuosi-ilmoitus)`,
+        title: `VAT Return ${year} - Calendar Year`,
+        finnishTitle: `VAT Return ${year} (Arvonlisäveroilmoitus - kalenterivuosi)`,
         dueDate: due,
         type: 'vat',
         estimatedAmount: vatBalance,
-        description: 'Annual VAT return and tax payment for small business turnover (under €30,000). The return must be submitted in MyTax even if turnover was €0.',
+        description: 'Annual VAT return and payment for small business net sales (under €30,000). Submit in MyTax even if there was no activity.',
         status: veroTaxEngine.resolveDeadlineStatus(due),
         veroUrl: VERO_LINKS.VAT
       });
@@ -425,8 +425,8 @@ export const veroTaxEngine = {
       const q4Due = `${year + 1}-02-12`;
       deadlines.push({
         id: 'vat_quarterly',
-        title: `Quarterly VAT Return Q4 ${year}`,
-        finnishTitle: `Quarterly VAT Return Q4 ${year} (Neljännesvuosi-ilmoitus)`,
+        title: `VAT Return Q4 ${year} - Quarterly`,
+        finnishTitle: `VAT Return Q4 ${year} (Arvonlisäveroilmoitus - neljännesvuosi)`,
         dueDate: q4Due,
         type: 'vat',
         estimatedAmount: vatBalance,
@@ -438,39 +438,39 @@ export const veroTaxEngine = {
       const mDue = `${year}-11-12`;
       deadlines.push({
         id: 'vat_monthly',
-        title: 'Monthly VAT Return',
-        finnishTitle: 'Monthly VAT Return (Kuukausittainen ALV-ilmoitus)',
+        title: 'VAT Return - Monthly',
+        finnishTitle: 'VAT Return (Arvonlisäveroilmoitus - kuukausi)',
         dueDate: mDue,
         type: 'vat',
         estimatedAmount: vatBalance,
-        description: 'Monthly VAT return and tax payment due by the 12th day of the second month in MyTax.',
+        description: 'Monthly VAT return and payment due by the 12th day of the second month in MyTax.',
         status: veroTaxEngine.resolveDeadlineStatus(mDue),
         veroUrl: VERO_LINKS.VAT
       });
     }
 
-    // 3. Business Tax Return Form 5 (Lomake 5)
+    // 3. Business tax return (Form 5 / Lomake 5)
     const form5Due = `${year + 1}-04-01`;
     deadlines.push({
       id: 'form5',
       title: `Business Tax Return Form 5 (${year})`,
-      finnishTitle: `Business Tax Return Form 5 (${year} Lomake 5)`,
+      finnishTitle: `Business Tax Return Form 5 (${year} Elinkeinotoiminnan veroilmoitus)`,
       dueDate: form5Due,
       type: 'form5',
-      description: 'The statutory annual business tax return for self-employed individuals (toiminimi). Mandatory for all registered sole proprietors, even if there was no active trade.',
+      description: 'Annual business tax return for business operators and self-employed persons (Form 5 / 3049). Mandatory even if there was no business activity.',
       status: veroTaxEngine.resolveDeadlineStatus(form5Due),
       veroUrl: VERO_LINKS.FORM_5_GUIDE
     });
 
-    // 4. YEL Pension Check
+    // 4. YEL insurance check
     const yelDue = `${year}-12-31`;
     deadlines.push({
       id: 'yel_check',
-      title: 'YEL Pension Insurance Review',
-      finnishTitle: `YEL Pension Insurance Review (${year})`,
+      title: 'YEL Insurance Review',
+      finnishTitle: `YEL Insurance Review (${year} YEL-vakuutus)`,
       dueDate: yelDue,
       type: 'yel',
-      description: `Verify that your confirmed YEL annual work income meets the statutory threshold (approx. €${VERO_CONSTANTS.YEL_MANDATORY_THRESHOLD.toLocaleString('fi-FI')}) and reflects your actual entrepreneurial work input.`,
+      description: `Verify that your confirmed YEL income meets the statutory minimum (approx. €${VERO_CONSTANTS.YEL_MANDATORY_THRESHOLD.toLocaleString('fi-FI')}) and reflects your actual work input.`,
       status: veroTaxEngine.resolveDeadlineStatus(yelDue),
       veroUrl: VERO_LINKS.YEL_INSURANCE
     });
@@ -505,6 +505,6 @@ export const veroTaxEngine = {
   },
 
   getVeroLegalDisclaimer: () => {
-    return 'Official Notice: Flow Toiminimi provides automated calculation aids, deadline schedules, and MyTax filing guides based on current Finnish Tax Administration (Verohallinto / Vero) statutes. This application is an informational tool and does not constitute formal legal, accounting, or tax advice. Regulations change periodically; always verify your final numbers in MyTax prior to official submission.';
+    return 'Official Notice: Toiminimi Flow provides automated calculation aids, deadline schedules, and MyTax filing guides based on current Finnish Tax Administration (Verohallinto) statutes. This application is an informational tool and does not constitute formal legal, accounting, or tax advice. Regulations change periodically; always verify your final figures in MyTax prior to official submission.';
   }
 };

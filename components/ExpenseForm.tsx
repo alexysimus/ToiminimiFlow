@@ -180,7 +180,7 @@ const ExpenseForm: React.FC = () => {
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
                 <label className="block text-xs font-semibold text-slate-700">
-                  Receipt Voucher (Kuitti / Tositelinkki)
+                  Receipt Voucher
                 </label>
                 
                 {/* Linked Folder Indicator / Connector */}
@@ -290,7 +290,7 @@ const ExpenseForm: React.FC = () => {
           <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-3 flex flex-col justify-between">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Payment Date (Maksupäivä) *
+                Payment Date *
               </label>
               <input 
                 type="date" 
@@ -343,14 +343,16 @@ const ExpenseForm: React.FC = () => {
                   </div>
 
                   <div className="sm:col-span-3">
-                    <label className="text-xs font-semibold text-slate-700 block mb-1">Tax Category (Form 5)</label>
+                    <label className="text-xs font-semibold text-slate-700 block mb-1">Form 5 Category</label>
                     <select 
                       value={item.category} 
                       onChange={(e) => updateItem(index, 'category', e.target.value as ExpenseCategory)} 
                       className="w-full bg-white border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 px-2 py-2 font-medium focus:outline-none focus:ring-2 focus:ring-[#003580] min-h-[44px] truncate"
                     >
                       {Object.values(ExpenseCategory).map(cat => (
-                        <option key={cat} value={cat}>{cat}</option>
+                        <option key={cat} value={cat}>
+                          {cat === ExpenseCategory.GRANT ? 'Start-up grant & subsidies (Starttiraha / Saadut tuet - ALV 0 %)' : cat}
+                        </option>
                       ))}
                     </select>
                   </div>
@@ -363,10 +365,10 @@ const ExpenseForm: React.FC = () => {
                         onChange={(e) => updateItem(index, 'vatRate', parseFloat(e.target.value))} 
                         className="w-full bg-white border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 px-2 py-2 font-medium focus:outline-none focus:ring-2 focus:ring-[#003580] min-h-[44px]"
                       >
-                        <option value={25.5}>25.5% (Standard 2026)</option>
-                        <option value={13.5}>13.5% (Reduced 2026)</option>
-                        <option value={10}>10% (Books)</option>
-                        <option value={0}>0% (Exempt)</option>
+                        <option value={25.5}>25,5 % (General VAT rate)</option>
+                        <option value={13.5}>13,5 % (Reduced VAT rate)</option>
+                        <option value={10}>10 % (Periodicals)</option>
+                        <option value={0}>0 % (Tax-exempt / Zero rate)</option>
                       </select>
                     </div>
 

@@ -74,7 +74,7 @@ export const DeductionsView: React.FC = () => {
       notes: method === 'tier_1' 
         ? 'Full-time / over 50% remote work' 
         : method === 'tier_2' 
-        ? 'Regular 25–50% remote work' 
+        ? 'Regular 25-50% remote work' 
         : 'Occasional remote work'
     };
     storageService.saveHomeOfficeDeduction(updated);
@@ -92,10 +92,10 @@ export const DeductionsView: React.FC = () => {
         <Info className="text-[#003580] shrink-0 mt-0.5" size={20} />
         <div className="space-y-1 min-w-0">
           <h4 className="text-xs font-bold uppercase tracking-wider text-[#003580]">
-            Statutory Additional Deductions (Form 5 Box 378)
+            Additional Deductions (Form 5 - Lisävähennykset)
           </h4>
           <p className="text-xs text-slate-600 leading-relaxed">
-            Business travel in a private vehicle and home office deductions are claimed on <strong>Form 5, Box 378 (Lisävähennykset)</strong>. They directly reduce your taxable business profit and your individual income tax.
+            Temporary business trips in a private vehicle and workspace deductions are reported under <strong>Additional deductions (Lisävähennykset)</strong> on Form 5. They reduce your taxable business income.
           </p>
         </div>
       </div>
@@ -104,7 +104,7 @@ export const DeductionsView: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
         <div className="p-4 sm:p-5 bg-white border border-slate-200/80 rounded-2xl shadow-xs space-y-1 min-w-0">
           <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block truncate">
-            Total Additional Deductions (Box 378)
+            Additional Deductions (Form 5)
           </span>
           <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[#003580] tracking-tight truncate">
             {formatFinnishCurrency(grandTotalDeductions)}
@@ -116,7 +116,7 @@ export const DeductionsView: React.FC = () => {
 
         <div className="p-4 sm:p-5 bg-white border border-slate-200/80 rounded-2xl shadow-xs space-y-1 min-w-0">
           <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block truncate">
-            Mileage Allowance ({totalKm} km)
+            Kilometre Allowance ({totalKm} km)
           </span>
           <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-slate-900 tracking-tight truncate">
             {formatFinnishCurrency(totalDeduction)}
@@ -128,7 +128,7 @@ export const DeductionsView: React.FC = () => {
 
         <div className="p-4 sm:p-5 bg-white border border-slate-200/80 rounded-2xl shadow-xs space-y-1 min-w-0">
           <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block truncate">
-            Home Office Deduction
+            Workspace Deduction (Työhuonevähennys)
           </span>
           <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-slate-900 tracking-tight truncate">
             {formatFinnishCurrency(homeOfficeAmount)}
@@ -162,7 +162,7 @@ export const DeductionsView: React.FC = () => {
           }`}
         >
           <Home size={15} />
-          <span>Home Office Deduction</span>
+          <span>Workspace Deduction</span>
         </button>
 
         <button
@@ -174,7 +174,7 @@ export const DeductionsView: React.FC = () => {
           }`}
         >
           <Shield size={15} />
-          <span>YEL Pension Insurance</span>
+          <span>YEL Insurance</span>
         </button>
       </div>
 
@@ -354,10 +354,10 @@ export const DeductionsView: React.FC = () => {
             <div>
               <h3 className="font-bold text-slate-900 text-sm sm:text-base flex items-center space-x-2">
                 <Home className="text-[#003580]" size={18} />
-                <span>Finnish Tax Administration Standard Home Office Deductions 2026</span>
+                <span>Workspace Deduction - Formula Amounts 2026</span>
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Sole proprietors can claim a statutory formula deduction on Form 5 Box 378 without itemizing individual electricity, rent, or heating receipts.
+                Self-employed sole traders can claim a formula workspace deduction (<em>työhuonevähennys</em>) on Form 5 without itemizing electricity, rent, or heating receipts.
               </p>
             </div>
             <a
@@ -366,7 +366,7 @@ export const DeductionsView: React.FC = () => {
               rel="noopener noreferrer"
               className="text-xs text-[#003580] hover:underline font-semibold flex items-center space-x-1 self-start sm:self-auto min-h-[32px]"
             >
-              <span>Vero.fi Home Office Guide</span>
+              <span>Vero.fi Workspace Guide</span>
               <ExternalLink size={12} />
             </a>
           </div>
@@ -375,7 +375,7 @@ export const DeductionsView: React.FC = () => {
           <div className="p-3.5 bg-blue-50/70 border border-blue-200/70 rounded-xl flex items-start space-x-2.5 text-xs text-blue-900">
             <Info size={16} className="text-[#003580] shrink-0 mt-0.5" />
             <p className="leading-relaxed">
-              <strong>Statute note for 2026:</strong> While the Finnish government abolished the formula home office deduction for wage earners (<em>palkansaajat</em>) as of 1.1.2026, self-employed sole traders (<em>toiminimiyrittäjät / elinkeinonharjoittajat</em>) retain full statutory rights to deduct home office expenses on Business Tax Return <strong>Form 5 (Box 378)</strong>.
+              <strong>Statute note for 2026:</strong> While wage earners (<em>palkansaajat</em>) can no longer claim the formula workspace deduction as of 1.1.2026, self-employed business operators (<em>liikkeen- ja ammatinharjoittajat</em>) retain the right to deduct workspace expenses on Business Tax Return <strong>Form 5</strong>.
             </p>
           </div>
 
@@ -463,7 +463,7 @@ export const DeductionsView: React.FC = () => {
             <div className="flex items-center space-x-2">
               <Shield className="text-[#003580]" size={20} />
               <h3 className="font-bold text-slate-900 text-sm sm:text-base">
-                Self-Employed Person's Pension Insurance (YEL 2026)
+                Self-Employed Persons' Pension Insurance (YEL 2026)
               </h3>
             </div>
             <a
@@ -508,7 +508,7 @@ export const DeductionsView: React.FC = () => {
               <strong>Contribution rates:</strong> The standard YEL contribution rate is <strong>24.4%</strong> for entrepreneurs aged 18–52 and 63–69 (or <strong>25.9%</strong> for ages 53–62). New entrepreneurs receive a statutory <strong>22% discount</strong> for the first 48 months (bringing the effective rate to ~<strong>19.03%</strong>).
             </p>
             <p>
-              <strong>Tax deductibility:</strong> YEL premiums are 100% tax-deductible! You can deduct them directly as business expenses on <strong>Form 5 (Box 374)</strong> if paid from your business account, or on your personal tax return (Form 1A) if paid privately.
+              <strong>Tax deductibility:</strong> YEL premiums are 100% tax-deductible. Deduct them as other deductible expenses on <strong>Form 5</strong> if paid from your business account, or on your personal tax return if paid privately.
             </p>
           </div>
         </div>

@@ -200,8 +200,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             🇫🇮
           </div>
           <div className="min-w-0">
-            <h1 className="text-base font-bold text-slate-900 tracking-tight truncate">Flow Toiminimi</h1>
-            <p className="text-[11px] text-slate-500 font-medium truncate">Tax Year 1 Jan 2026 – 31 Dec 2026 · Finnish Tax Administration</p>
+            <h1 className="text-base font-bold text-slate-900 tracking-tight truncate">Toiminimi Flow</h1>
+            <p className="text-[11px] text-slate-500 font-medium truncate">Tax Year 1.1.2026 - 31.12.2026 · Finnish Tax Administration</p>
           </div>
         </div>
 
@@ -335,9 +335,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div className="min-w-0">
             <span className="text-[10px] font-bold text-[#003580] uppercase tracking-wider block">
-              Tax Year 1 Jan 2026 – 31 Dec 2026 · Finnish Vero Statutes
+              Tax Year 1.1.2026 - 31.12.2026 · Verohallinto Rules
             </span>
-            <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight truncate">The Sole Trader Tax Safe (Verosuoja)</h2>
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight truncate">Toiminimi Tax Safe</h2>
           </div>
 
           {/* Mode Controls: VAT & Accounting Inflows */}
@@ -420,7 +420,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             {/* Card 1: Total Revenue */}
             <div className="w-[82vw] shrink-0 snap-center p-4 bg-slate-50 border border-slate-200/80 rounded-2xl space-y-1.5 shadow-2xs">
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block truncate">
-                Net Sales / Turnover ({vatViewMode === 'vat_0' ? 'VAT 0%' : 'Incl. VAT'})
+                Net Sales ({vatViewMode === 'vat_0' ? 'VAT 0 %' : 'Incl. VAT'})
               </span>
               <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 tracking-tight">
                 {formatFinnishCurrency(displayedIncome)}
@@ -448,7 +448,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             {/* Card 3: Net Profit */}
             <div className="w-[82vw] shrink-0 snap-center p-4 bg-[#EDF4FC] border border-[#BFDBFE] rounded-2xl space-y-1.5 shadow-2xs">
               <span className="text-xs font-bold text-[#003580] uppercase tracking-wider block truncate">
-                Operating Profit (Result)
+                Operating Profit
               </span>
               <div className="text-2xl font-bold font-mono tabular-nums text-[#003580] tracking-tight">
                 {formatFinnishCurrency(ledgerSummary.operatingProfitNet)}
@@ -462,7 +462,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             <div className="w-[82vw] shrink-0 snap-center p-4 bg-emerald-50 border border-emerald-200 rounded-2xl space-y-1.5 shadow-2xs">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider block truncate">
-                  Safe to Withdraw (Owner's Draw)
+                  Safe to Withdraw
                 </span>
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0 ml-1"></span>
               </div>
@@ -470,7 +470,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                 {formatFinnishCurrency(ledgerSummary.safeToWithdraw)}
               </div>
               <p className="text-xs text-emerald-800 font-medium">
-                100% safe for personal drawings
+                Safe estimate for private withdrawal
               </p>
             </div>
           </div>
@@ -539,7 +539,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl space-y-1.5 min-w-0">
             <div className="flex items-center justify-between min-w-0">
               <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider block truncate">
-                Safe to Withdraw (Owner's Draw)
+                Safe to Withdraw
               </span>
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0 ml-1"></span>
             </div>
@@ -547,7 +547,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
               {formatFinnishCurrency(ledgerSummary.safeToWithdraw)}
             </div>
             <p className="text-xs text-emerald-800 font-medium truncate">
-              100% safe for personal drawings
+              Safe estimate for private withdrawal
             </p>
           </div>
         </div>
@@ -563,7 +563,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
               Total tax buffer to retain for Tax Administration: <strong className="font-mono tabular-nums text-white text-sm whitespace-nowrap">{formatFinnishCurrency(ledgerSummary.totalTaxReserve)}</strong>
-              <span className="hidden sm:inline text-slate-400"> (VAT: {formatFinnishCurrency(ledgerSummary.vatPayable)} · Prepayment Tax: {formatFinnishCurrency(ledgerSummary.estimatedIncomeTax)})</span>
+              <span className="hidden sm:inline text-slate-400"> (VAT: {formatFinnishCurrency(ledgerSummary.vatPayable)} · Prepayments: {formatFinnishCurrency(ledgerSummary.estimatedIncomeTax)})</span>
             </p>
           </div>
 
@@ -600,10 +600,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-slate-200/80 gap-1">
               <span className="font-bold text-slate-800 uppercase tracking-wider text-[11px] flex items-center space-x-1.5">
                 <span className="w-2 h-2 rounded-full bg-[#003580]"></span>
-                <span>Vero Tax Safe Engine 2026 · Transparent Calculation Formula</span>
+                <span>Tax Safe Engine 2026 · Calculation Formula</span>
               </span>
               <span className="text-[11px] text-slate-500 font-mono">
-                Mode: {incomeMode === 'paid_only' ? 'Cash-basis (Maksuperusteinen)' : 'Accrual (Suoriteperusteinen)'}
+                Mode: {incomeMode === 'paid_only' ? 'Cash basis (Maksuperuste)' : 'Accrual basis (Suoriteperuste)'}
               </span>
             </div>
 
@@ -611,32 +611,32 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
               {/* Step 1: Inflows & Direct Expenses */}
               <div className="bg-white p-4 rounded-xl border border-slate-200/70 space-y-2.5 shadow-2xs">
                 <span className="font-bold text-slate-900 block text-xs border-b border-slate-100 pb-1">
-                  1. Operating Turnover & Direct Expenses
+                  1. Net Sales & Direct Expenses
                 </span>
                 <div className="flex justify-between text-slate-600">
-                  <span>Customer Invoices (ALV 0%):</span>
+                  <span>Customer Invoices (ALV 0 %):</span>
                   <span className="font-mono font-bold text-slate-900 tabular-nums">{formatFinnishCurrency(ledgerSummary.invoiceNetTurnover)}</span>
                 </div>
                 <div className="flex justify-between text-slate-600">
-                  <span>Payment Gateway / POS Settlements (ALV 0%):</span>
+                  <span>Payment Gateway / POS Settlements (ALV 0 %):</span>
                   <span className="font-mono font-bold text-slate-900 tabular-nums">{formatFinnishCurrency(ledgerSummary.settlementNetTurnover)}</span>
                 </div>
                 {ledgerSummary.grantsAndSubsidies > 0 && (
                   <div className="flex justify-between text-slate-600">
-                    <span>Starttiraha / Business Grants (ALV 0%):</span>
+                    <span>Grants and subsidies (Saadut tuet, ALV 0 %):</span>
                     <span className="font-mono font-bold text-slate-900 tabular-nums">{formatFinnishCurrency(ledgerSummary.grantsAndSubsidies)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-rose-600 pt-1.5 border-t border-slate-100">
-                  <span>Materials & Supplies (Line 350):</span>
+                  <span>Materials and supplies (Aineet ja tarvikkeet):</span>
                   <span className="font-mono font-bold tabular-nums">- {formatFinnishCurrency(ledgerSummary.materialsSuppliesNet)}</span>
                 </div>
                 <div className="flex justify-between text-rose-600">
-                  <span>Other Operating Expenses & Fees (Line 374):</span>
+                  <span>Other deductible expenses (Muut kulut):</span>
                   <span className="font-mono font-bold tabular-nums">- {formatFinnishCurrency(ledgerSummary.operatingExpensesNet)}</span>
                 </div>
                 <div className="flex justify-between text-[#003580] font-bold pt-2 border-t border-slate-200">
-                  <span>Net Operating Result (Liiketulos):</span>
+                  <span>Operating Profit (Liiketulos):</span>
                   <span className="font-mono text-sm tabular-nums">{formatFinnishCurrency(ledgerSummary.operatingProfitNet)}</span>
                 </div>
               </div>
@@ -647,19 +647,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                   2. Form 5 Deductions, Taxes & Safe Withdrawals
                 </span>
                 <div className="flex justify-between text-emerald-700">
-                  <span>Line 378 (Driver's log {ledgerSummary.mileageKm} km + Home Office):</span>
+                  <span>Additional deductions (Driver's log {ledgerSummary.mileageKm} km + Workspace):</span>
                   <span className="font-mono font-bold tabular-nums">- {formatFinnishCurrency(ledgerSummary.totalLisavahennykset)}</span>
                 </div>
                 <div className="flex justify-between text-emerald-700">
-                  <span>Line 380 (Automatic 5% Yrittäjävähennys relief):</span>
+                  <span>Automatic 5 % Entrepreneur deduction (Yrittäjävähennys):</span>
                   <span className="font-mono font-bold tabular-nums">- {formatFinnishCurrency(ledgerSummary.yrittajaVahennys)}</span>
                 </div>
                 <div className="flex justify-between text-slate-800 font-bold pt-1.5 border-t border-slate-100">
-                  <span>Taxable Business Profit (Form 5 base):</span>
+                  <span>Taxable Business Income (Form 5 base):</span>
                   <span className="font-mono tabular-nums">{formatFinnishCurrency(ledgerSummary.taxableBusinessIncome)}</span>
                 </div>
                 <div className="flex justify-between text-amber-700">
-                  <span>Estimated Prepayment Tax ({taxSettings.personalTaxRate}%):</span>
+                  <span>Estimated Prepayments ({taxSettings.personalTaxRate} %):</span>
                   <span className="font-mono font-bold tabular-nums">- {formatFinnishCurrency(ledgerSummary.estimatedIncomeTax)}</span>
                 </div>
                 <div className="flex justify-between text-blue-700">
@@ -667,7 +667,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                   <span className="font-mono font-bold tabular-nums">- {formatFinnishCurrency(ledgerSummary.vatPayable)}</span>
                 </div>
                 <div className="flex justify-between text-emerald-800 font-bold pt-2 border-t border-slate-200 bg-emerald-50/50 p-2 rounded-lg">
-                  <span>Safe to Withdraw (Yksityisotto):</span>
+                  <span>Safe to Withdraw (for private withdrawal):</span>
                   <span className="font-mono text-sm tabular-nums">{formatFinnishCurrency(ledgerSummary.safeToWithdraw)}</span>
                 </div>
               </div>

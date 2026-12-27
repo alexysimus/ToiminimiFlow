@@ -30,11 +30,11 @@ export const generateInvoicePDF = (invoice: Invoice) => {
     currentY += 6;
   };
   
-  addHeaderRow("Laskunumero / No:", invoice.invoiceNumber);
+  addHeaderRow("Laskunumero / Invoice No:", invoice.invoiceNumber);
   addHeaderRow("Laskun päiväys / Date:", formatFinnishDate(invoice.invoiceDate));
-  addHeaderRow("Maksuehto / Terms:", `${invoice.paymentDuration} pv / days`);
+  addHeaderRow("Maksuehto / Payment Terms:", `${invoice.paymentDuration} pv / days`);
   addHeaderRow("Eräpäivä / Due Date:", formatFinnishDate(invoice.dueDate));
-  addHeaderRow("Viitenumero / Ref:", invoice.referenceNumber);
+  addHeaderRow("Viitenumero / Reference No:", invoice.referenceNumber);
 
   // --- Receiver (Left side) ---
   doc.setFont("helvetica", "bold");
@@ -54,7 +54,7 @@ export const generateInvoicePDF = (invoice: Invoice) => {
 
   // 3. Y-tunnus
   if (invoice.recipientBusinessId) {
-    doc.text(`Y-tunnus: ${invoice.recipientBusinessId}`, margin, receiverTextY);
+    doc.text(`Business ID / Y-tunnus: ${invoice.recipientBusinessId}`, margin, receiverTextY);
     receiverTextY += 5;
   }
 
@@ -75,7 +75,7 @@ export const generateInvoicePDF = (invoice: Invoice) => {
   doc.text(`${invoice.senderName}`, margin, senderTextY); senderTextY += 5;
   if(invoice.senderEmail) { doc.text(invoice.senderEmail, margin, senderTextY); senderTextY += 5; }
   if(invoice.senderPhone) { doc.text(invoice.senderPhone, margin, senderTextY); senderTextY += 5; }
-  if(invoice.senderBusinessId) { doc.text(`Y-tunnus: ${invoice.senderBusinessId}`, margin, senderTextY); senderTextY += 5; }
+  if(invoice.senderBusinessId) { doc.text(`Business ID / Y-tunnus: ${invoice.senderBusinessId}`, margin, senderTextY); senderTextY += 5; }
   
   const senderAddr = doc.splitTextToSize(invoice.senderAddress, 80);
   doc.text(senderAddr, margin, senderTextY);
@@ -143,8 +143,8 @@ export const generateInvoicePDF = (invoice: Invoice) => {
     finalY += 5.5;
   };
 
-  addTotalRow("Total excl. VAT / Net (ALV 0 %):", formatFinnishCurrency(totalExclVat));
-  addTotalRow("VAT / ALV:", formatFinnishCurrency(totalVat));
+  addTotalRow("Total excl. VAT (ALV 0 %):", formatFinnishCurrency(totalExclVat));
+  addTotalRow("VAT (ALV):", formatFinnishCurrency(totalVat));
   doc.setFont("helvetica", "bold");
   addTotalRow("Total Payable / Maksettava:", formatFinnishCurrency(totalPayable));
   doc.setFont("helvetica", "normal");
@@ -174,7 +174,7 @@ export const generateInvoicePDF = (invoice: Invoice) => {
   doc.text(invoice.senderName, 65, slipY + 22);
 
   doc.setFont("helvetica", "bold");
-  doc.text("Viitenumero / Reference", margin, slipY + 28);
+  doc.text("Viitenumero / Reference Number", margin, slipY + 28);
   doc.setFont("helvetica", "normal");
   doc.text(invoice.referenceNumber, 65, slipY + 28);
 

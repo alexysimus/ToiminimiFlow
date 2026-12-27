@@ -52,7 +52,7 @@ export const calendarService = {
     const icsContent = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//Flow Toiminimi//Finnish Tax Calendar 2026//EN',
+      'PRODID:-//Toiminimi Flow//Finnish Tax Calendar 2026//EN',
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH',
       'X-WR-CALNAME:Sole Trader Tax Calendar ' + financialYear,
@@ -65,7 +65,7 @@ export const calendarService = {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `Tax_Calendar_${financialYear}_Flow_Toiminimi.ics`);
+    link.setAttribute('download', `Tax_Calendar_${financialYear}_Toiminimi_Flow.ics`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

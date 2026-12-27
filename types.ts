@@ -234,15 +234,15 @@ export interface MergeResolutionResult {
 export type IncomeCalculationMode = 'paid_only' | 'all_issued';
 
 export interface Form5Breakdown {
-  turnoverNet: number;        // Line 300 (Liikevaihto)
-  grantsAndSubsidies: number; // Line 340 (Saadut tuet ja avustukset)
-  materialsSupplies: number;  // Line 350 (Aineet ja tarvikkeet)
-  operatingExpenses: number;  // Line 374 (Muut vähennyskelpoiset kulut)
-  mileageDeduction: number;   // Line 378 (Ajopäiväkirjan lisävähennys)
-  homeOfficeDeduction: number;// Line 378 (Työhuonevähennys)
+  turnoverNet: number;        // Net sales (Liikevaihto)
+  grantsAndSubsidies: number; // Grants and subsidies (Saadut tuet ja avustukset)
+  materialsSupplies: number;  // Materials and supplies (Aineet ja tarvikkeet)
+  operatingExpenses: number;  // Other deductible expenses (Muut vähennyskelpoiset kulut)
+  mileageDeduction: number;   // Additional deductions: mileage (Ajopäiväkirjan lisävähennys)
+  homeOfficeDeduction: number;// Additional deductions: home office (Työhuonevähennys)
   totalLisavahennykset: number; // Total additional deductions
-  businessResult: number;     // Liiketulos ennen yrittäjävähennystä
-  yrittajaVahennys: number;   // Line 380 (5% entrepreneurial deduction)
+  businessResult: number;     // Business result before entrepreneur deduction (Liiketulos ennen yrittäjävähennystä)
+  yrittajaVahennys: number;   // 5% entrepreneur deduction (Yrittäjävähennys, calculated automatically by Vero)
   taxableBusinessIncome: number; // 95% of positive business result
 }
 
@@ -250,32 +250,32 @@ export interface LedgerSummary2026 {
   financialYear: number;
   incomeMode: IncomeCalculationMode;
   
-  // Turnover & Inflows (Line 300 & Line 340)
+  // Turnover & Inflows (Net sales & Grants and subsidies)
   invoiceNetTurnover: number;
   settlementNetTurnover: number;
-  turnoverNet: number;              // Line 300 (Liikevaihto ALV 0%)
+  turnoverNet: number;              // Net sales (Liikevaihto ALV 0%)
   turnoverGross: number;            // Total gross invoice + settlements
-  grantsAndSubsidies: number;       // Line 340 (Saadut tuet - Starttiraha ALV 0%)
+  grantsAndSubsidies: number;       // Grants and subsidies (Saadut tuet - Starttiraha ALV 0%)
   totalGrossIncome: number;         // Total gross inflows in bank
   totalNetIncome: number;           // turnoverNet + grantsAndSubsidies
   
-  // Direct Expenses (Line 350 & Line 374)
-  materialsSuppliesNet: number;     // Line 350 (Aineet ja tarvikkeet ALV 0%)
-  operatingExpensesNet: number;     // Line 374 (Muut kulut + settlement fees ALV 0%)
+  // Direct Expenses (Materials and supplies & Other deductible expenses)
+  materialsSuppliesNet: number;     // Materials and supplies (Aineet ja tarvikkeet ALV 0%)
+  operatingExpensesNet: number;     // Other deductible expenses (Muut kulut + settlement fees ALV 0%)
   settlementFees: number;           // Card/POS gateway commission fees
-  totalDirectExpensesNet: number;   // Line 350 + Line 374
+  totalDirectExpensesNet: number;   // Materials and supplies + Other deductible expenses
   totalExpensesGross: number;       // Total gross expenses (excluding grants)
   
-  // Additional Deductions (Line 378)
+  // Additional Deductions (Lisävähennykset)
   mileageDeduction: number;         // Driver's log total deduction
   mileageKm: number;                // Total kilometers logged
   homeOfficeDeduction: number;      // Home office tier or actual deduction
-  totalLisavahennykset: number;     // Line 378 total
+  totalLisavahennykset: number;     // Total additional deductions
   
   // Profit & Tax Base
   operatingProfitNet: number;       // totalNetIncome - totalDirectExpensesNet
   businessResult: number;           // max(0, operatingProfitNet - totalLisavahennykset)
-  yrittajaVahennys: number;         // Line 380 (5% entrepreneurial relief)
+  yrittajaVahennys: number;         // 5% entrepreneur deduction (Yrittäjävähennys)
   taxableBusinessIncome: number;    // 95% of positive businessResult
   
   // Value Added Tax (ALV-tase)
@@ -287,7 +287,7 @@ export interface LedgerSummary2026 {
   isVatExempt: boolean;             // True if vatPeriod === 'exempt'
   
   // The Toiminimi Tax Safe (Verosuoja) & Cashflow
-  estimatedIncomeTax: number;       // Prepayment tax reserve (Ennakkoverovaraus)
+  estimatedIncomeTax: number;       // Prepayments reserve (Ennakkoverovaraus)
   totalTaxReserve: number;          // vatPayable + estimatedIncomeTax
   netCashInBank: number;            // Actual gross money in bank after direct expenses & fees
   safeToWithdraw: number;           // max(0, netCashInBank - totalTaxReserve)

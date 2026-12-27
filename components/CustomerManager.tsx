@@ -56,7 +56,7 @@ const CustomerManager: React.FC = () => {
             Customer Directory
           </span>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-            Customers (Asiakkaat)
+            Customers
           </h1>
         </div>
         <button 
@@ -84,7 +84,7 @@ const CustomerManager: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Business ID (For Corporate Clients)</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Business ID (Y-tunnus)</label>
               <input 
                 placeholder="e.g. 1234567-8" 
                 value={editForm.businessId} 

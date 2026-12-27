@@ -119,7 +119,7 @@ export const TaxCenter: React.FC = () => {
             VAT & Tax Center
           </h1>
           <p className="text-xs text-slate-500 leading-relaxed max-w-2xl">
-            Real-time tracking of Finnish tax obligations, prepayment tax estimates, and Form 5 return breakdown according to Finnish Tax Administration statutes.
+            Real-time tracking of Finnish tax obligations, prepayment estimates, and Form 5 section breakdown according to Finnish Tax Administration rules.
           </p>
         </div>
 
@@ -174,10 +174,10 @@ export const TaxCenter: React.FC = () => {
       {/* 2. Core Tax Metrics (2x2 Grid on Mobile) */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
         <div className="grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-slate-100 bg-white">
-          {/* 1. Prepayment Taxes */}
+          {/* 1. Prepayments */}
           <div className="p-4 sm:p-5 space-y-1 min-w-0">
             <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block truncate">
-              Prepayment Tax (Estimate)
+              Prepayments (Estimate)
             </span>
             <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-slate-900 tracking-tight truncate">
               {formatFinnishCurrency(estimatedPrepayment)}
@@ -322,7 +322,7 @@ export const TaxCenter: React.FC = () => {
                       </div>
                     </td>
                     <td className="py-4 px-4 text-right whitespace-nowrap font-mono font-bold text-sm text-slate-900 tabular-nums">
-                      {dl.estimatedAmount !== undefined ? formatFinnishCurrency(dl.estimatedAmount) : '—'}
+                      {dl.estimatedAmount !== undefined ? formatFinnishCurrency(dl.estimatedAmount) : '-'}
                     </td>
                     <td className="py-4 px-4 text-right whitespace-nowrap">
                       <a
@@ -378,7 +378,7 @@ export const TaxCenter: React.FC = () => {
                   <div className="text-right">
                     <span className="text-slate-500 text-xs block">Estimated Tax</span>
                     <span className="font-mono font-bold text-base text-[#003580] tabular-nums">
-                      {dl.estimatedAmount !== undefined ? formatFinnishCurrency(dl.estimatedAmount) : '—'}
+                      {dl.estimatedAmount !== undefined ? formatFinnishCurrency(dl.estimatedAmount) : '-'}
                     </span>
                   </div>
                 </div>
@@ -425,7 +425,7 @@ export const TaxCenter: React.FC = () => {
             <ExternalLink size={15} className="group-hover:translate-x-0.5 transition shrink-0" />
           </div>
           <p className="text-[11px] sm:text-xs text-slate-500 leading-relaxed">
-            The Finnish Tax Administration online portal for VAT returns, prepayment tax, and Form 5.
+            The Finnish Tax Administration online portal for VAT returns, prepayments, and Form 5.
           </p>
         </a>
 
@@ -440,7 +440,7 @@ export const TaxCenter: React.FC = () => {
             <ExternalLink size={15} className="group-hover:translate-x-0.5 transition shrink-0" />
           </div>
           <p className="text-[11px] sm:text-xs text-slate-500 leading-relaxed">
-            Standard VAT rate 25.5 % and reduced rates 13.5 % and 10 %.
+            General VAT rate 25,5 % and reduced rates 13,5 % and 10 %.
           </p>
         </a>
 
@@ -451,7 +451,7 @@ export const TaxCenter: React.FC = () => {
           className="p-4 sm:p-5 bg-white border border-slate-200/80 rounded-2xl shadow-xs hover:border-[#003580] transition group space-y-1.5 block min-w-0"
         >
           <div className="flex items-center justify-between text-[#003580]">
-            <span className="font-bold text-xs sm:text-sm truncate">Prepayment Tax Request</span>
+            <span className="font-bold text-xs sm:text-sm truncate">Prepayments (Ennakkovero)</span>
             <ExternalLink size={15} className="group-hover:translate-x-0.5 transition shrink-0" />
           </div>
           <p className="text-[11px] sm:text-xs text-slate-500 leading-relaxed">

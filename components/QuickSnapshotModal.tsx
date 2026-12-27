@@ -16,7 +16,7 @@ interface QuickSnapshotModalProps {
 
 const PRESET_NOTES = [
   'Monthly Bookkeeping',
-  'VAT Return Filed (ALV)',
+  'VAT Return Filed',
   'Invoice Batch',
   'Before Adjustments'
 ];
@@ -154,7 +154,7 @@ export const QuickSnapshotModal: React.FC<QuickSnapshotModalProps> = ({
             {hasChanges && diff ? (
               <div className="space-y-2">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-                  Pending Changes (Muutokset)
+                  Pending Changes
                 </span>
                 <div className="max-h-48 overflow-y-auto space-y-1.5 rounded-2xl border border-slate-200/80 p-2 bg-slate-50/50">
                   {diff.items.map((item, idx) => (
@@ -213,7 +213,7 @@ export const QuickSnapshotModal: React.FC<QuickSnapshotModalProps> = ({
                 type="text"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="e.g. Completed November expenses, Q3 ALV check..."
+                placeholder="e.g. Completed November expenses, Q3 VAT check..."
                 className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#003580] min-h-[42px]"
               />
 

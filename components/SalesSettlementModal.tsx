@@ -155,7 +155,7 @@ export const SalesSettlementModal: React.FC<SalesSettlementModalProps> = ({
 
         <div className="flex items-center space-x-2 text-xs text-slate-500 pt-1">
           <Info size={14} className="shrink-0 text-slate-400" />
-          <span>The payment processor fee is automatically accounted as a deductible business expense under Form 5 box 374.</span>
+          <span>The payment processor fee is recorded under other deductible expenses on Form 5.</span>
         </div>
 
         {/* Submit */}

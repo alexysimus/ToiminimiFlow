@@ -19,7 +19,7 @@ export const PrepaymentGuideModal: React.FC<PrepaymentGuideModalProps> = ({
       isOpen={isOpen}
       onClose={onClose}
       position="top"
-      title="How Sole Trader Income Tax & Prepayment Tax Work"
+      title="How Sole Trader Income Tax & Prepayments Work"
       subtitle="A guide for self-employed individuals (toiminimi) in Finland"
       icon={<ShieldCheck size={20} />}
       maxWidthClass="max-w-2xl"
@@ -36,7 +36,7 @@ export const PrepaymentGuideModal: React.FC<PrepaymentGuideModalProps> = ({
                 Why isn't income tax withheld from every invoice?
               </h4>
               <p className="text-slate-600 leading-relaxed text-xs">
-                As a self-employed <strong>sole trader (toiminimiyrittäjä)</strong>, the Finnish Tax Administration (Vero) does <em>not</em> withhold income tax per invoice. Instead, your business income tax is paid via bank transfer as <strong>Prepayment Tax (Ennakkovero)</strong> according to your advance tax assessment decision in MyTax.
+                As a self-employed <strong>business operator (toiminimi)</strong>, the Finnish Tax Administration (Verohallinto) does <em>not</em> withhold income tax per invoice. Instead, your income tax is paid as <strong>prepayments (ennakkovero)</strong> based on your decision in MyTax.
               </p>
             </div>
           </div>
@@ -58,11 +58,11 @@ export const PrepaymentGuideModal: React.FC<PrepaymentGuideModalProps> = ({
             <div className="p-4 border border-slate-200/90 rounded-2xl bg-white shadow-2xs space-y-2 hover:border-[#BFDBFE] transition">
               <div className="flex items-center space-x-2 text-[#003580] font-bold text-xs uppercase tracking-wider">
                 <span className="w-5 h-5 rounded-full bg-[#003580] text-white flex items-center justify-center text-xs font-mono">1</span>
-                <span>Prepayment Tax Decision</span>
+                <span>Prepayments Decision</span>
               </div>
               <h4 className="font-bold text-slate-900 text-sm">Estimate in MyTax</h4>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Log in to <strong>MyTax (OmaVero)</strong>. Choose <em>Tax matters &gt; Request or adjust prepayment tax</em>. Estimate your expected annual net profit (e.g. €20,000).
+                Log in to <strong>MyTax (OmaVero)</strong>. Choose <em>Tax matters &gt; Request or adjust prepayments</em>. Estimate your expected annual net profit (e.g. €20,000).
               </p>
             </div>
 
@@ -86,7 +86,7 @@ export const PrepaymentGuideModal: React.FC<PrepaymentGuideModalProps> = ({
               </div>
               <h4 className="font-bold text-slate-900 text-sm">Quarterly Installments</h4>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Vero generates payment slips in MyTax. Prepayment tax typically falls due 2 to 4 times a year (February, May, August, November).
+                Vero generates payment slips in MyTax. Prepayments typically fall due 2 to 4 times a year (February, May, August, November).
               </p>
             </div>
 
@@ -98,20 +98,20 @@ export const PrepaymentGuideModal: React.FC<PrepaymentGuideModalProps> = ({
               </div>
               <h4 className="font-bold text-slate-900 text-sm">Adjust when Revenue Changes</h4>
               <p className="text-xs text-slate-600 leading-relaxed">
-                If your business revenue rises or drops noticeably, adjust your estimate in MyTax to avoid back taxes (jäännösvero / mätkyt) or overpaying.
+                If your business revenue rises or drops noticeably, adjust your estimate in MyTax to avoid back taxes (jäännösvero) or overpaying.
               </p>
             </div>
           </div>
         </div>
 
-        {/* Money Withdrawal / Yksityisotto */}
+        {/* Private Withdrawal / Yksityisotto */}
         <div className="p-4 sm:p-5 border border-emerald-200/80 rounded-2xl bg-emerald-50/40 space-y-2">
           <h4 className="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2">
             <CheckCircle className="text-emerald-600 shrink-0" size={18} />
-            <span>How do I take money out for personal use? (Owner's Drawings / Yksityisotto)</span>
+            <span>How do I take money out for personal use? (Private withdrawal / Yksityisotto)</span>
           </h4>
           <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-            As a sole trader, you do not pay yourself a traditional employee payslip or salary. The portion displayed in green as <strong>"Safe to Withdraw (Owner's Draw)"</strong> is money you can transfer from your business bank account to your personal account at any time without filing a separate tax report.
+            As a sole trader, you do not pay yourself a salary. The portion displayed in green as <strong>"Safe to Withdraw"</strong> is an estimate of funds you can transfer from your business account to your personal account as a private withdrawal (yksityisotto).
           </p>
         </div>
 
@@ -123,7 +123,7 @@ export const PrepaymentGuideModal: React.FC<PrepaymentGuideModalProps> = ({
             rel="noopener noreferrer"
             className="inline-flex items-center space-x-1.5 text-[#003580] hover:text-[#002868] font-semibold text-xs sm:text-sm min-h-[44px] px-1"
           >
-            <span>Tax Administration Prepayment Tax Guide</span>
+            <span>Vero.fi Prepayments Guide</span>
             <ExternalLink size={15} />
           </a>
 
