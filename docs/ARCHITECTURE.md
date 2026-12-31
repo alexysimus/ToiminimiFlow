@@ -258,6 +258,6 @@ To allow sole traders to inspect past states, compare modifications, and recover
 - **Deterministic Diff Engine**: Computes exact entity-level differences (`+ added`, `~ modified`, `- deleted`) and financial KPI deltas between any two snapshots or between the working ledger and the latest snapshot (`HEAD`).
 - **Milestone Pinning (`isPinned`)**: Users can pin milestones (e.g., "VAT Return Filed Q3", "Annual Books Closed 2026") to protect critical historical checkpoints from automated pruning.
 - **Auto-Safety Snapshot Guardrail**: Before any `restoreSnapshot()`, `smartMergeLedgerData()`, or raw file overwrite, an automatic safety snapshot (`tag: 'auto_safety'`) is generated synchronously. If a user accidentally restores an old snapshot, their current working state is instantly recoverable from the timeline.
-- **Folder Sync Automation**: When a local receipt directory is connected via File System Access API, snapshots can automatically write a mirrored `toiminimi_latest_backup.json` to that folder, enabling cross-computer synchronization via Google Drive, OneDrive, or iCloud folders.
+- **Folder Sync Automation**: When a local archive directory is connected via File System Access API, snapshots automatically write `toiminimi-backup_YYYY-MM-DD.json` and `toiminimi_latest_backup.json` into `<Year>/05_Backups/` (falling back to the linked folder root for flat folders), enabling cross-computer transfers via your own synced folder.
 
 

@@ -6,7 +6,7 @@ import {
   Plus, Edit2, Layers, Eye
 } from 'lucide-react';
 import { storageService } from '../services/storageService';
-import { receiptFileService } from '../services/receiptFileService';
+import { receiptFileService, buildDatedBackupFileName } from '../services/receiptFileService';
 import { snapshotService } from '../services/snapshotService';
 import { formatFinnishDate, formatFinnishCurrency } from '../services/formatUtils';
 import { SyncMetadata, LedgerSnapshot, SnapshotDiffSummary } from '../types';
@@ -63,11 +63,11 @@ const DataBackup: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `toiminimi_flow_varmuuskopio_${new Date().toISOString().split('T')[0]}.json`;
+    link.download = buildDatedBackupFileName();
     link.click();
     URL.revokeObjectURL(url);
     refreshState();
-    setStatusMessage({ text: 'Backup archive (.json) downloaded to your device successfully!', type: 'success' });
+    setStatusMessage({ text: 'Unencrypted local backup (.json) downloaded to your device.', type: 'success' });
     setTimeout(() => setStatusMessage(null), 4000);
   };
 
@@ -133,9 +133,10 @@ const DataBackup: React.FC = () => {
 
   const handleSyncFromFolder = async () => {
     if (!linkedFolder) return;
+    const financialYear = storageService.getTaxSettings().financialYear || new Date().getFullYear();
     setStatusMessage({ text: `Checking linked folder "${linkedFolder}" for backups...`, type: 'success' });
     
-    const res = await receiptFileService.readBackupFromDirectory('toiminimi_latest_backup.json');
+    const res = await receiptFileService.readLatestBackupFromFolder(financialYear);
     if (res.success && res.content) {
       try {
         const parsed = JSON.parse(res.content);
@@ -143,15 +144,16 @@ const DataBackup: React.FC = () => {
         const diff = snapshotService.compareStates(currentState, parsed);
         setPendingImportContent(res.content);
         setImportDiffSummary(diff);
+        setStatusMessage({ text: `Loaded backup "${res.relativePath || res.fileName}" for review.`, type: 'success' });
       } catch {
         setStatusMessage({ text: 'Found backup file in folder, but content is invalid JSON.', type: 'error' });
       }
     } else {
       setStatusMessage({ 
-        text: 'No "toiminimi_latest_backup.json" found in connected folder. Save a snapshot with folder sync first.', 
+        text: `No backup found in "${linkedFolder}" (checked ${financialYear}/05_Backups/, 05_Backups/, and root). Save a snapshot first.`, 
         type: 'error' 
       });
-      setTimeout(() => setStatusMessage(null), 4000);
+      setTimeout(() => setStatusMessage(null), 4500);
     }
   };
 
@@ -587,7 +589,7 @@ const DataBackup: React.FC = () => {
             )}
           </div>
           <p className="text-[11px] text-slate-500 leading-relaxed pt-1">
-            Connecting a local folder (e.g. <code>Google Drive/ToiminimiFlow</code> or <code>Documents/Kuitit</code>) allows 1-click viewing of receipts and auto-syncing of backup files between computers.
+            Connect any local or OS-synced archive folder (such as <code>Documents/MyBookkeeping</code>). Snapshot backups are saved to <code>&lt;Year&gt;/05_Backups/</code> (or the folder root for flat folders). When opening attached files, <strong>Open Receipt</strong> searches <code>&lt;Year&gt;/02_Expenses_Receipts/</code>, <code>&lt;Year&gt;/01_Invoices/</code>, <code>00_Admin/</code>, and the folder root. Place invoice PDFs and receipt files in those subfolders manually.
           </p>
         </div>
       </div>
@@ -602,7 +604,7 @@ const DataBackup: React.FC = () => {
             </div>
             <h4 className="font-bold text-slate-900 text-sm">Download Backup (.json)</h4>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Export an encrypted, conflict-ready JSON archive containing all invoices, receipts, tax settings, and mileage records.
+              Export an unencrypted local JSON archive (<code>toiminimi-backup_YYYY-MM-DD.json</code>) containing all invoices, receipts, tax settings, and mileage records. Store it in a private folder or personal Drive.
             </p>
           </div>
           <button 

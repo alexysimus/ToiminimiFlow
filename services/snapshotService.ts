@@ -430,7 +430,8 @@ export const snapshotService = {
 
     // Write copy to connected folder if requested and linked
     if (options?.syncToFolder) {
-      await receiptFileService.writeBackupToDirectory('toiminimi_latest_backup.json', snapshot.payload);
+      const financialYear = rawState.taxSettings?.financialYear || new Date().getFullYear();
+      await receiptFileService.writeBackupToFolder(financialYear, snapshot.payload, snapshot.createdAt);
     }
 
     storageService.addAuditLog('snapshot', 'tax', 'create', `Created snapshot #${snapshot.shortHash}: ${snapshot.note}`);

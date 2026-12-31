@@ -22,6 +22,42 @@ const notifyStorageUpdated = (meta: SyncMetadata) => {
   }
 };
 
+// Helper: Normalize either a legacy single-year HomeOfficeDeduction object
+// or a multi-year Record<number, HomeOfficeDeduction> map into a clean map.
+export const normalizeHomeOfficeMap = (input: unknown): Record<number, HomeOfficeDeduction> => {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return {};
+  }
+
+  const record = input as Record<string, unknown>;
+
+  // Legacy single object shape: { year, method, actualAmount, ... }
+  if (typeof record.method === 'string' && typeof record.year === 'number') {
+    const entry = record as unknown as HomeOfficeDeduction;
+    return { [entry.year]: entry };
+  }
+
+  const result: Record<number, HomeOfficeDeduction> = {};
+  for (const [key, value] of Object.entries(record)) {
+    const yearNum = Number(key);
+    if (!Number.isInteger(yearNum) || yearNum < 2000 || yearNum > 2100) continue;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+
+    const candidate = value as Record<string, unknown>;
+    // Repair previously corrupted nested shape `{ "2026": { "2026": { year, method } } }`
+    if (typeof candidate.method !== 'string') {
+      const nested = normalizeHomeOfficeMap(candidate);
+      Object.assign(result, nested);
+      continue;
+    }
+
+    const entry = candidate as unknown as HomeOfficeDeduction;
+    result[entry.year || yearNum] = { ...entry, year: entry.year || yearNum };
+  }
+
+  return result;
+};
+
 export const storageService = {
   // --- SYNC METADATA & 2026 LOCAL-FIRST CONFLICT MANAGEMENT ---
   getSyncMetadata: (): SyncMetadata => {
@@ -290,12 +326,19 @@ export const storageService = {
   },
 
   // --- HOME OFFICE DEDUCTION (TYÖHUONEVÄHENNYS) ---
-  getHomeOfficeDeduction: (year: number = 2026): HomeOfficeDeduction => {
+  getHomeOfficeMap: (): Record<number, HomeOfficeDeduction> => {
     const data = localStorage.getItem(HOME_OFFICE_KEY);
-    if (data) {
-      const parsed: Record<number, HomeOfficeDeduction> = JSON.parse(data);
-      if (parsed[year]) return parsed[year];
+    if (!data) return {};
+    try {
+      return normalizeHomeOfficeMap(JSON.parse(data));
+    } catch {
+      return {};
     }
+  },
+
+  getHomeOfficeDeduction: (year: number = 2026): HomeOfficeDeduction => {
+    const map = storageService.getHomeOfficeMap();
+    if (map[year]) return map[year];
     return {
       year,
       method: 'tier_1', // default over 50% home office €980
@@ -305,8 +348,7 @@ export const storageService = {
   },
 
   saveHomeOfficeDeduction: (deduction: HomeOfficeDeduction): void => {
-    const data = localStorage.getItem(HOME_OFFICE_KEY);
-    const parsed: Record<number, HomeOfficeDeduction> = data ? JSON.parse(data) : {};
+    const parsed = storageService.getHomeOfficeMap();
     const updated: HomeOfficeDeduction = {
       ...deduction,
       updatedAt: new Date().toISOString()
@@ -414,7 +456,7 @@ export const storageService = {
     storageService.incrementDirtyCount();
   },
 
-  // --- COMPLETE SYNC-READY BACKUP & RESTORE ENGINE ---
+  // --- COMPLETE BACKUP & RESTORE ENGINE ---
   exportAllData: (): string => {
     const syncMeta = storageService.getSyncMetadata();
     const data = {
@@ -426,7 +468,7 @@ export const storageService = {
       expenses: storageService.getExpenses(),
       salesSettlements: storageService.getSalesSettlements(),
       mileageEntries: storageService.getMileageEntries(),
-      homeOffice: storageService.getHomeOfficeDeduction(2026),
+      homeOffice: storageService.getHomeOfficeMap(),
       taxSettings: storageService.getTaxSettings(),
       customers: storageService.getCustomers(),
       businessInfo: storageService.getBusinessInfo(),
@@ -456,8 +498,10 @@ export const storageService = {
       if (data.salesSettlements) localStorage.setItem(SETTLEMENTS_KEY, JSON.stringify(data.salesSettlements));
       if (data.mileageEntries) localStorage.setItem(MILEAGE_KEY, JSON.stringify(data.mileageEntries));
       if (data.homeOffice) {
-        const obj = { [data.homeOffice.year || 2026]: data.homeOffice };
-        localStorage.setItem(HOME_OFFICE_KEY, JSON.stringify(obj));
+        const normalizedHome = normalizeHomeOfficeMap(data.homeOffice);
+        if (Object.keys(normalizedHome).length > 0) {
+          localStorage.setItem(HOME_OFFICE_KEY, JSON.stringify(normalizedHome));
+        }
       }
       if (data.taxSettings) localStorage.setItem(TAX_SETTINGS_KEY, JSON.stringify(data.taxSettings));
       if (data.customers) localStorage.setItem(CUSTOMER_KEY, JSON.stringify(data.customers));
@@ -539,7 +583,7 @@ export const storageService = {
       expenses: parse(EXPENSE_KEY, []) as Expense[],
       salesSettlements: parse(SETTLEMENTS_KEY, []) as SalesSettlement[],
       mileageEntries: parse(MILEAGE_KEY, []) as MileageEntry[],
-      homeOffice: parse(HOME_OFFICE_KEY, {}) as Record<number, HomeOfficeDeduction>,
+      homeOffice: storageService.getHomeOfficeMap(),
       taxSettings: storageService.getTaxSettings(),
       customers: parse(CUSTOMER_KEY, []) as Customer[],
       businessInfo: storageService.getBusinessInfo(),
@@ -627,7 +671,7 @@ export const storageService = {
       localStorage.setItem(EXPENSE_KEY, JSON.stringify(mergedExpenses));
 
       // 3. Sales Settlements
-      const currentSettlements = storageService.getSalesSettlements();
+      const currentSettlements = storageService.getRawSalesSettlements();
       const mergedSettlements = mergeEntities(
         currentSettlements,
         incoming.salesSettlements,
@@ -637,7 +681,7 @@ export const storageService = {
       localStorage.setItem(SETTLEMENTS_KEY, JSON.stringify(mergedSettlements));
 
       // 4. Mileage Entries
-      const currentMileage = storageService.getMileageEntries();
+      const currentMileage = storageService.getRawMileageEntries();
       const mergedMileage = mergeEntities(
         currentMileage,
         incoming.mileageEntries,
@@ -656,26 +700,35 @@ export const storageService = {
       );
       localStorage.setItem(CUSTOMER_KEY, JSON.stringify(mergedCustomers));
 
-      // 6. Home Office (keyed by year)
+      // 6. Home Office (supports both multi-year map and legacy single-year object)
       if (incoming.homeOffice) {
-        const rawHome = localStorage.getItem(HOME_OFFICE_KEY);
-        const localHomeMap: Record<number, HomeOfficeDeduction> = rawHome ? JSON.parse(rawHome) : {};
-        const incomingHome = incoming.homeOffice;
+        const localHomeMap = storageService.getHomeOfficeMap();
+        const incomingHomeMap = normalizeHomeOfficeMap(incoming.homeOffice);
+        let homeChanged = false;
 
-        if (incomingHome.year) {
-          const yr = incomingHome.year;
+        for (const [yearKey, incomingEntry] of Object.entries(incomingHomeMap)) {
+          const yr = Number(yearKey);
           const loc = localHomeMap[yr];
           if (!loc) {
-            localHomeMap[yr] = incomingHome;
+            localHomeMap[yr] = incomingEntry;
             addedCount++;
+            homeChanged = true;
+            details.push(`Added Home Office deduction (${yr})`);
           } else {
-            const incTime = new Date(incomingHome.updatedAt || 0).getTime();
+            const incTime = new Date(incomingEntry.updatedAt || 0).getTime();
             const locTime = new Date(loc.updatedAt || 0).getTime();
             if (incTime > locTime) {
-              localHomeMap[yr] = incomingHome;
+              localHomeMap[yr] = incomingEntry;
               updatedCount++;
+              homeChanged = true;
+              details.push(`Updated Home Office deduction (${yr}, newer from remote)`);
+            } else {
+              skippedCount++;
             }
           }
+        }
+
+        if (homeChanged) {
           localStorage.setItem(HOME_OFFICE_KEY, JSON.stringify(localHomeMap));
         }
       }

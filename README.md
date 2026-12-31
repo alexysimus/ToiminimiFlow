@@ -87,7 +87,7 @@ Toiminimi Flow is **100% local-first with zero backend, zero accounts, and zero 
   - **Deterministic Diff Engine**: Line-by-line visual inspector showing exact additions (`+`), modifications (`~`), and deletions (`-`) across invoices, expenses, travel records, and business settings with financial KPI deltas.
   - **Multi-Device Smart Merge Engine**: Seamlessly combine changes across multiple PCs/laptops (e.g. desktop at office and laptop at home) using UUID matching and timestamp resolution with zero lost edits.
   - **Auto-Safety Restores**: Generates an automatic safety snapshot prior to restoring older checkpoints or importing backup files so no work is ever lost.
-  - **Zero-Storage Local Folder Sync**: Connect a local folder once via W3C File System Access API to mirror `toiminimi_latest_backup.json` automatically.
+  - **Zero-Storage Local Folder Sync**: Connect a local folder once via W3C File System Access API to save `toiminimi-backup_YYYY-MM-DD.json` (plus `toiminimi_latest_backup.json`) into `<Year>/05_Backups/` (or flat folder root) automatically.
 
 ---
 
