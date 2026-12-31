@@ -18,9 +18,9 @@ Because Toiminimi Flow manages business invoicing, client databases, and tax dat
 
 When contributing or developing locally:
 
-- **Never Commit `.env` or `.env.local`**:
-  - The repository's [`.gitignore`](../.gitignore) strictly ignores all `.env*` files except `.env.example`.
-  - Always verify git staging with `git status` before committing.
+- **Never Commit `.env`, Backups, or Exported PDFs**:
+  - The repository's [`.gitignore`](../.gitignore) ignores `.env*` (except `.env.example`), `*backup*.json`, `*snapshot*.json`, `*varmuuskopio*.json`, `INV-*.pdf`, `Lasku_*.pdf`, `*.p8`, `*.p12`, `*.pfx`, `*.key`, `*.pem`, `*credential*`, and `coverage/`.
+  - Always verify git staging with `git status` and `git diff --cached` before committing (consider running a local pre-commit leak check hook).
 - **Never Hardcode Secrets**:
   - API keys, tokens, or private credentials must never appear in `.ts`, `.tsx`, `.json`, or markdown files.
 - **Enable GitHub Push Protection**:
@@ -109,5 +109,27 @@ Handling financial receipts and invoices entails stringent data privacy, quota c
   - Only `http:` and `https:` protocols are accepted for outbound navigation (`rel="noopener noreferrer"`).
   - Dangerous protocols (`javascript:`, `vbscript:`, `file:`) are blocked to prevent cross-site scripting (XSS) or local security zone bypasses.
   - For local file paths, rather than attempting unsafe `file:///` hyperlinking (which is blocked by modern browser security models), the application provides a 1-click clipboard copy utility to let users locate the file via their operating system's native File Explorer or Finder.
+
+---
+
+## 8. Runtime Security, Build-Time Bundling & Strict CSP
+
+Because ledger records reside in browser `localStorage` and IndexedDB on the app's origin, runtime script isolation is mandatory:
+
+1. **Zero Third-Party Runtime Scripts**:
+   - All JavaScript and CSS (including **Tailwind CSS v4** via `@tailwindcss/vite`) are compiled into local static bundles at build time. No runtime CDN scripts (such as `cdn.tailwindcss.com`) are loaded.
+   - `index.html` contains zero inline executable `<script>` tags; the Service Worker (`public/sw.js`) is registered from `index.tsx` in production builds only. (Only static `application/ld+json` metadata remains in `index.html`, which is non-executable data.)
+2. **Defense-in-Depth HTTP Headers (`firebase.json`)**:
+   - `Strict-Transport-Security: max-age=31536000; includeSubDomains`
+   - `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`
+   - `Cross-Origin-Opener-Policy: same-origin-allow-popups`
+   - `Cross-Origin-Resource-Policy: same-origin`
+   - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy: camera=(), microphone=(), geolocation=()`
+   - Trusted Types (`require-trusted-types-for 'script'`) can be evaluated in report-only mode before enforcing alongside third-party PDF and chart libraries (`jspdf`, `recharts`).
+3. **Payment & Identifier Input Hardening**:
+   - `services/paymentCodeService.ts` validates IBANs via ISO 7064 Mod-97-10 (`BigInt`), BICs via ISO 9362 format, and `RF` references via ISO 11649 Mod-97-10.
+   - EPC069-12 v3.1 QR payloads strip ASCII control characters (`[\x00-\x1F\x7F]`) to prevent line-injection attacks and truncate safely on UTF-8 byte boundaries (`<= 331` bytes).
+4. **Honest Storage & Backup Privacy**:
+   - Browser `localStorage`, IndexedDB snapshots, and exported JSON archives (`toiminimi-backup_YYYY-MM-DD.json`) are **unencrypted** plaintext files. Keep exported backups in a private local folder or personal cloud drive under your own account security.
 
 

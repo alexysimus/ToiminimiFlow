@@ -132,8 +132,8 @@ All numerical, temporal, and financial values must adhere to the Finnish nationa
 | **Dates** | `d.m.yyyy` (`23.10.2026`, `2.2.2026` no leading zero on day/month) | `2026-10-23`, `10/23/2026` | `formatFinnishDate(date)` |
 | **Date Ranges** | `2.10.2026 – 15.1.2027` (en-dash with spaces) | `2.10.2026-15.1.2027` | `formatFinnishDateRange(s, e)` |
 | **Time** | `klo 18.45` or `18.45` (24-hour clock, period separator) | `6:45 PM`, `18:45` | `formatFinnishTime(date)` |
-| **IBAN** | `FI21 1234 5600 0007 89` (4-character space-separated blocks) | `FI2112345600000789` | `formatFinnishIban(iban)` |
-| **Viitenumero** | `12345 67890` (5-digit groups right-to-left, Modulo 10 7-3-1) | `1234567890` | `formatFinnishReference(ref)` |
+| **IBAN** | `FI21 1234 5600 0007 85` (4-character space-separated blocks) | `FI2112345600000785` | `formatFinnishIban(iban)` |
+| **Viitenumero / RF** | `12345 67890` (5-digit blocks right-to-left) or `RF18 5390 0754 7034` (4-char blocks) | `1234567890` | `formatReferenceNumber(ref)` |
 
 ---
 
@@ -177,6 +177,7 @@ All numerical, temporal, and financial values must adhere to the Finnish nationa
 | **Due date** | *Eräpäivä* | Finance Finland / `vero.fi` | Last payment date of an invoice |
 | **Payment terms** | *Maksuehto* | `vero.fi` / Commercial invoicing | Payment window in days (e.g. 14 pv) |
 | **Credit transfer form** | *Tilisiirtolomake* | Finance Finland (`finanssiala.fi`) | Standard invoice bottom payment slip |
+| **Account Holder Name (VoP)** | *Maksunsaajan nimi (Verification of Payee)* | EU Instant Payments Regulation (Oct 2025) / EPC | Registered bank account holder name matched by payer banks |
 
 > **App-specific concepts (no Finnish statutory bracket)**: `Safe to Withdraw` and `Tax Safe` are Toiminimi Flow product metrics, not official statutory terms. Do not pair them with Finnish statutory terms like *Yksityisotto* or *Verosuoja* as if they were official authority labels.
 
@@ -227,7 +228,8 @@ On mobile viewports (`< 640px`):
 
 Toiminimi Flow operates as a native-grade Progressive Web App:
 - **Web App Manifest** (`public/manifest.json`): Standalone display mode, Finnish flag theme `#003580`, 512×512 SVG app icon, Finnish localization descriptions.
-- **Service Worker** (`public/sw.js`): Offline caching with cache-first app shell and stale-while-revalidate static assets, enabling instant load times and offline bookkeeping during flights or train commutes in rural Finland.
+- **Service Worker** (`public/sw.js`): Offline caching (`toiminimi-flow-v4`) with cache-first app shell and stale-while-revalidate static assets, registered from `index.tsx` (no inline `<script>` tags so strict CSP holds).
+- **Zero Runtime Script CDNs**: Tailwind CSS v4 is compiled at build time via `@tailwindcss/vite` into local static CSS; zero third-party runtime JavaScript executes alongside on-device ledger storage.
 - **SEO & Social Cards**: Semantic JSON-LD structured data (`WebApplication`), OpenGraph and Twitter cards, crawler-friendly `robots.txt`.
 
 

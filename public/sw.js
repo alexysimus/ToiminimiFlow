@@ -1,4 +1,4 @@
-const CACHE_NAME = 'toiminimi-flow-v3';
+const CACHE_NAME = 'toiminimi-flow-v4';
 
 const STATIC_ASSETS = [
   '/',

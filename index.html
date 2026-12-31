@@ -49,21 +49,6 @@
     }
     </script>
 
-    <!-- Tailwind CDN Config -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-      tailwind.config = {
-        theme: {
-          extend: {
-            fontFamily: {
-              sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
-              mono: ['JetBrains Mono', 'monospace'],
-            }
-          }
-        }
-      }
-    </script>
-
     <!-- Local Variable Font Preload -->
     <link rel="preload" href="/fonts/Inter-VariableFont.ttf" as="font" type="font/ttf" crossorigin>
 
@@ -71,24 +56,9 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-
-    <link rel="stylesheet" href="/index.css">
   </head>
   <body>
     <div id="root"></div>
     <script type="module" src="/index.tsx"></script>
-
-    <!-- Service Worker Registration for PWA Offline Functionality -->
-    <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js').then((registration) => {
-            console.log('Toiminimi Flow ServiceWorker registered with scope:', registration.scope);
-          }).catch((err) => {
-            console.warn('ServiceWorker registration skipped:', err);
-          });
-        });
-      }
-    </script>
   </body>
 </html>

@@ -75,7 +75,7 @@ export const formatFinnishDateRange = (startStr: string, endStr: string): string
 
 /**
  * Format Finnish IBAN with non-breaking spaces in 4-character blocks
- * e.g. FI21 1234 5600 0007 89
+ * e.g. FI21 1234 5600 0007 85
  */
 export const formatFinnishIban = (iban: string): string => {
   if (!iban) return '';

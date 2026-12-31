@@ -135,7 +135,7 @@ Under Chapter 7 of the Finnish Accounting Act (*Kirjanpitolaki*) and the Busines
 flowchart TD
     Browser["Client Browser / WebView"]
     SW["Service Worker (public/sw.js)"]
-    CacheStorage["Browser Cache Storage ('toiminimi-flow-v3')"]
+    CacheStorage["Browser Cache Storage ('toiminimi-flow-v4')"]
     Net["Network / CDN"]
     LocalStorage["On-Device LocalStorage (Unencrypted Local JSON Ledger)"]
 
@@ -146,7 +146,7 @@ flowchart TD
 ```
 
 ### Key Technical Aspects
-1. **Zero-Network Availability**: The service worker intercepts requests for the HTML app shell, Inter variable font binary, and application scripts, serving them immediately from cache.
+1. **Zero-Network Availability**: The service worker (`public/sw.js`, registered from `index.tsx` in production builds) intercepts requests for the HTML app shell, bundled CSS/JS (including build-time Tailwind CSS v4), and the local Inter variable font binary, serving them immediately from cache.
 2. **Data Resiliency**: All business ledger data is stored in synchronous on-device `localStorage` (`flow_invoices`, `flow_expenses`, `flow_settings`, etc.). An internet outage or dead-zone in Lapland never impedes invoice drafting, mileage logging, or tax reserve calculations.
 3. **Cross-OS Installability**:
    - iOS: "Add to Home Screen" operates with full standalone status bar treatment, safe-area insets (`env(safe-area-inset-top)` / `bottom`), and disabled elastic bounce on root containers.
@@ -184,8 +184,9 @@ flowchart LR
 - Manages creator attribution, Ko-fi coffee sponsorship links, GitHub repository URLs, and instance production domains (configured via `VITE_APP_URL`, e.g., `example.fi`).
 - Contains reactive getters (`isCustomDomainConfigured`, `hasSponsorLink`) ensuring UI cards gracefully hide or display sponsor links without code edits.
 
-### 2. Static Hosting & Zero Analytics
-- `firebase.json` configures static file hosting, security headers, and caching for `dist/` only. No Firebase Auth, Firestore, Cloud Storage, or backend functions are used.
+### 2. Static Hosting, Strict CSP & Zero Analytics
+- `firebase.json` configures static file hosting, strict security headers (`Strict-Transport-Security`, `Content-Security-Policy` with `script-src 'self'`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`), and caching for `dist/` only. No Firebase Auth, Firestore, Cloud Storage, or backend functions are used.
+- Tailwind CSS v4 is compiled at build time via `@tailwindcss/vite`, and zero inline executable `<script>` tags exist in `index.html`. No third-party runtime JavaScript executes alongside `localStorage` or IndexedDB.
 - No analytics SDKs or tracking scripts are loaded, so zero cookies or cross-session identifiers are created and no cookie consent banner is required.
 
 ---
@@ -229,8 +230,9 @@ To support multi-device JSON backups and linked OS-synced folders (for example a
 - Supported Chromium browsers (Chrome, Edge, Opera, Brave) leverage the **File System Access API** (`window.showDirectoryPicker()`):
   1. The user connects their local receipts folder once (e.g. `Documents/Receipts` or iCloud synced folder).
   2. The secure `FileSystemDirectoryHandle` is stored in IndexedDB (`toiminimi_fs_db`).
-  3. Clicking **"Open Receipt"** resolves the file directly within the connected folder handle, generates an ephemeral `URL.createObjectURL(file)` in memory, and opens the PDF or image in a dedicated browser tab.
-  4. Ephemeral URLs are automatically revoked when the window unloads, preventing memory leakage.
+  3. Clicking **"Open Receipt"** searches `<Year>/02_Expenses_Receipts/`, `<Year>/01_Invoices/`, `00_Admin/`, single-year subfolders, and the linked root directory, generates an ephemeral `URL.createObjectURL(file)` in memory, and opens the PDF or image in a dedicated browser tab.
+  4. Snapshot backups auto-save into `<Year>/05_Backups/` (or the linked folder root for flat folders). Outgoing invoice PDFs and incoming receipt files are placed into `<Year>/01_Invoices/` and `<Year>/02_Expenses_Receipts/` manually.
+  5. Ephemeral URLs are automatically revoked when the window unloads, preventing memory leakage.
 - For browsers without File System Access API support (Firefox, Safari iOS), the app provides a **1-click "Copy Path"** action with clear toast feedback, allowing instant lookup via OS File Explorer / Finder / Spotlight.
 
 ### 3. Sync-Ready Metadata & Tombstones (Schema v2)

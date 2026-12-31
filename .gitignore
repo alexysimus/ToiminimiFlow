@@ -11,6 +11,7 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+coverage/
 *.local
 .firebase/
 
@@ -20,7 +21,10 @@ dist-ssr
 !.env.example
 .firebaserc
 service-account*.json
+*credential*
 *.p8
+*.p12
+*.pfx
 *.key
 *.pem
 
@@ -42,6 +46,8 @@ Toiminimi Data/
 *backup*.json
 *snapshot*.json
 *varmuuskopio*.json
+Lasku_*.pdf
+INV-*.pdf
 
 # Editor directories and files
 .vscode/*
