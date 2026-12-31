@@ -11,7 +11,7 @@
 
 **A 100% free, open-source single-entry bookkeeping (*maksuperusteinen yhdenkertainen kirjanpito*) and invoicing suite built specifically for Finnish sole traders (*toiminimiyrittäjät / yksityiset elinkeinonharjoittajat*).**
 
-[Features](#-key-features) • [Two-Tier Privacy](#-two-tier-privacy-architecture) • [Architecture Guide](docs/ARCHITECTURE.md) • [Design System (Apple HIG)](docs/DESIGN_SYSTEM.md) • [2026 Tax Engine](docs/FINNISH_TAX_ENGINE.md) • [Security Policy](docs/SECURITY.md) • [Contributing](CONTRIBUTING.md)
+[Features](#-key-features) • [Local-First Privacy](#-local-first-privacy-architecture) • [Architecture Guide](docs/ARCHITECTURE.md) • [Design System (Apple HIG)](docs/DESIGN_SYSTEM.md) • [2026 Tax Engine](docs/FINNISH_TAX_ENGINE.md) • [Security Policy](docs/SECURITY.md) • [Contributing](CONTRIBUTING.md)
 
 </div>
 
@@ -30,38 +30,14 @@ Finland has over 240,000 registered sole traders. Most freelancers, IT consultan
 
 ---
 
-## 🛡️ Two-Tier Privacy Architecture
+## 🛡️ Local-First Privacy Architecture
 
-Toiminimi Flow is designed with a strict **privacy-first, zero-knowledge** philosophy:
+Toiminimi Flow is **100% local-first with zero backend, zero accounts, and zero tracking**:
 
-```
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                                 TOIMINIMI FLOW SUITE                                   │
-└───────────────────────────────────────────┬────────────────────────────────────────────┘
-                                            │
-               ┌────────────────────────────┴────────────────────────────┐
-               ▼                                                         ▼
-┌──────────────────────────────────────────────┐ ┌──────────────────────────────────────────────┐
-│  Tier 1: Instant Local Mode (Unregistered)   │ │  Tier 2: Registered Cloud Sync (Firebase)    │
-├──────────────────────────────────────────────┤ ├──────────────────────────────────────────────┤
-│ • Zero signup or login required              │ │ • Google & Apple Sign-In ONLY                │
-│ • Runs 100% on-device in browser storage     │ │ • Firebase Authentication backend            │
-│ • No backend servers or user tracking        │ │ • Cloud receipt archival (Drive/iCloud/GCS)  │
-│ • Receipts stored via Link / File Path       │ │ • Seamless cross-device encrypted sync       │
-│ • Complete single-entry bookkeeping & PDF    │ │ • Zero cloud lock-in: user owns their data   │
-│ • Form 5 & VAT OmaVero 1-click helpers       │ │ • Total privacy: only Auth ID is preserved   │
-└──────────────────────────────────────────────┘ └──────────────────────────────────────────────┘
-```
-
-### Tier 1: Instant Guest Mode (Default)
-- **Start Immediately**: No account creation or password required. Open the web app and begin invoicing and tracking deductions right away.
-- **On-Device Storage**: Data stays entirely on your device (`localStorage` / cache).
-- **Zero-Storage Receipt References & 1-Click Local Folder Access**: Because browser `localStorage` has a ~5MB quota, receipts are never stored as bloated Base64 strings (0 bytes binary). Instead, connect your local receipt folder once via the **W3C File System Access API** to open local PDFs/images in 1 click, or reference external URLs (Google Drive, iCloud, Dropbox, OneDrive) with zero quota limitations.
-
-### Tier 2: Registered Cloud Sync (Future Firebase Backend)
-- **Minimalist Auth**: Strictly **Google OAuth** and **Apple Sign-In** (no custom password databases or email collection).
-- **Personal Cloud Storage**: Receipts upload directly to personal cloud storage (Google Drive, iCloud, or Firebase Storage).
-- **Encrypted Sync**: Seamless multi-device synchronization with end-to-end user data ownership.
+- **Zero Signup or Backend**: No login, no password database, no cloud servers, and no analytics cookies. Open the app and start invoicing and bookkeeping immediately.
+- **On-Device Storage**: All ledger records stay inside your browser (`localStorage` for active state, IndexedDB for git-like snapshots and your linked folder handle).
+- **Zero-Binary Receipt References & Local Folder Access**: Because browser `localStorage` has a ~5MB quota, receipts are never stored as Base64 strings (0 bytes binary). Connect a local folder once via the **W3C File System Access API** to open local PDFs/images in 1 click, or save external links (for example your own Google Drive, iCloud, Dropbox, or OneDrive folder) with no quota limits.
+- **User-Owned Multi-Device Backups**: Move or merge data between computers using plain JSON backups (or by linking a local folder synced by your own OS cloud client) with the built-in Smart Merge engine. No third-party app ever gets access to your files.
 
 ---
 
@@ -179,7 +155,7 @@ The production output is placed in `dist/` ready to be served by any static host
 
 ## 🌐 Deployment
 
-Because Toiminimi Flow runs completely client-side in Tier 1, it costs **€0 / month** to host on:
+Because Toiminimi Flow runs completely client-side in the browser, it costs **€0 / month** to host on:
 
 - **Cloudflare Pages**: Connect your GitHub repository; framework preset: `Vite`; build command: `npm run build`; output directory: `dist`.
 - **Vercel**: Import repository; build command: `npm run build`; output directory: `dist`.
@@ -194,7 +170,6 @@ Because Toiminimi Flow runs completely client-side in Tier 1, it costs **€0 / 
 - [x] **Finnish Bank Bar Code (*Pankkiviivakoodi*, Code-128C)**: Vector 1D barcode + copyable 54-digit *virtuaaliviivakoodi* for `FI` IBANs.
 - [x] **Per-Item VAT Pricing Toggle**: Mix VAT-exclusive and VAT-inclusive line items accurately across UI, tax engine, and PDFs.
 - [ ] **Periodic VAT Return Helper**: Dedicated quarterly/monthly OmaVero ALV modal for Box 301, Box 307, and Box 308.
-- [ ] **Tier 2 Firebase Integration**: Google & Apple Sign-In, and personal cloud storage sync for receipts.
 - [ ] **Asset Depreciation (*Poistot*)**: Tracking capital investments over €1,200 depreciated at 25% reducing balance under Form 5 depreciation.
 
 ---

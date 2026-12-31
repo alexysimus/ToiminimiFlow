@@ -7,9 +7,9 @@
 
 Because Toiminimi Flow manages business invoicing, client databases, and tax data for Finnish sole traders, security and privacy are treated as first-order architectural invariants:
 
-1. **Client-Side Data Ownership**: In Tier 1 (Guest Mode), no financial data, invoice details, client names, or profit numbers are ever sent to an external server. Everything is stored locally in the user's browser.
-2. **No Data Mining or Tracking**: Zero analytics trackers, zero advertisement SDKs, and zero telemetry.
-3. **Bring Your Own Cloud (BYOC)**: Any optional cloud synchronization (Google Drive / iCloud) operates strictly within user-owned personal storage spaces without third-party data collection.
+1. **Client-Side Data Ownership**: No financial data, invoice details, client names, or profit numbers are ever sent to an external server. Everything runs and stays locally in the user's browser.
+2. **No Data Mining or Tracking**: Zero analytics trackers, zero advertisement SDKs, zero cookies, and zero telemetry.
+3. **User-Managed Backups**: Multi-device transfers use exported local JSON backups or a user-selected local folder synced by the user's own OS cloud client (Drive / iCloud / OneDrive). The app has zero OAuth credentials or backend access to any cloud account.
 4. **Local Snapshot & History Privacy**: Version history checkpoints, diff summaries, and ledger snapshots reside in client-side IndexedDB (`toiminimi_snapshots_db`). Restoring, comparing, or inspecting snapshots happens entirely in-memory with zero network calls.
 
 ---
@@ -35,7 +35,7 @@ When creating test cases, screenshots, or documentation:
 - **Official Finnish Placeholders**: Always use synthetic, standardized placeholders:
   - Business Name: `Tmi Esimerkki` or `Tmi Alex Developer`
   - Business ID: `1234567-8`
-  - IBAN: `FI21 1234 5600 0007 89`
+  - IBAN: `FI21 1234 5600 0007 85` (Finnish valid test IBAN) or `LT12 1000 0111 0100 1000` (non-`FI` valid test IBAN)
   - Reference Number: `12345 67890`
 
 ---
@@ -61,52 +61,27 @@ To adhere to industry-standard open-source governance and Twelve-Factor App prin
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
 │                        OPEN-SOURCE CREDENTIAL CLASSIFICATION                           │
 └────────────────────────────────────────────────────────────────────────────────────────┘
-  [Tier A: Public in Git]        [Tier B: Local / Env Secret]      [Tier C: Cloud Console ONLY]
-  • .env.example (template)      • .env / .env.local               • Apple Auth Key (.p8 file)
-  • config/brand.ts              • Real VITE_FIREBASE_API_KEY      • OAuth Client Secrets
-  • .github/FUNDING.yml          • Real VITE_GA_MEASUREMENT_ID     • Firebase Service Account JSON
-  • firebase.json routing        • Local development overrides     • DNS Registrar API tokens
+  [Public in Git]                [Local / Env Override]            [Never in Git / Client]
+  • .env.example (template)      • .env / .env.local               • Deployment API tokens
+  • config/brand.ts              • Custom VITE_APP_URL / branding  • Service Account JSONs
+  • .github/FUNDING.yml          • Local development overrides     • DNS Registrar API tokens
+  • firebase.json (static host)
 ```
 
-### 1. Distinction Between Public Identifiers and Private Credentials
-- **Client Identifiers (Public-Facing)**:
-  - In browser single-page applications (SPAs), Firebase `apiKey`, `authDomain`, `projectId`, and Google Analytics `measurementId` are bundled into client-side JavaScript.
-  - While they are public identifiers rather than access tokens, in open-source projects they must **never be hardcoded** in source files.
-  - Hardcoding client IDs allows forks or malicious actors to direct test traffic, spam registrations, or quota-exhaustion attacks against your personal Firebase project.
-  - Always use `import.meta.env.VITE_*` with graceful offline fallback when variables are empty.
-
-- **Private Credentials (Strictly Secret)**:
-  - Apple Native Sign-In `.p8` private keys, Key IDs, Team IDs, Firebase Admin Service Account JSONs, and domain registrar tokens must **never** be checked into git or placed in client `.env` files.
-  - Apple Developer authentication keys are entered directly and exclusively into the **Firebase Console** (*Authentication > Sign-in method > Apple*). The client app only interfaces through Firebase Auth SDK.
+### 1. Client-Only Runtime & No Secrets in Browser Bundles
+- Toiminimi Flow has **no backend, no user authentication, and no cloud database**. No API keys, OAuth tokens, or secrets are required to run or build the app.
+- Any future static-hosting deployment tokens or registrar credentials stay strictly outside Git and outside client `.env` files.
+- All configuration overrides in `.env.local` use `import.meta.env.VITE_*` and are strictly optional branding metadata.
 
 ---
 
-## 6. GDPR Compliance & Cookieless Analytics Standard (No Cookie Banner)
+## 6. GDPR Compliance & Zero Analytics
 
-In the European Union and Finland, digital privacy is governed by the **General Data Protection Regulation (GDPR)** and the **ePrivacy Directive** (enforced by the Finnish Transport and Communications Agency *Traficom* and the Office of the Data Protection Ombudsman *Tietosuojavaltuutettu*):
+Under the EU **General Data Protection Regulation (GDPR)** and **ePrivacy Directive** (enforced in Finland by *Traficom* and the Office of the Data Protection Ombudsman *Tietosuojavaltuutettu*):
 
-### 1. Why Standard Google Analytics Requires a Banner
-- Standard GA4 configurations write first-party persistent cookies (`_ga`, `_ga_<container-id>`) and pseudonymous client identifiers (`clientId`) to user devices to track individuals across sessions.
-- Under Finnish and EU regulations, accessing or storing any non-essential data on a user's terminal equipment requires **prior, explicit, affirmative consent** (opt-in cookie banner).
-
-### 2. The Cookieless / Zero-Consent Solution
-To maintain 100% legal compliance **without subjecting sole traders to disruptive cookie banners**:
-- **Default Consent Denial (Google Consent Mode v2)**:
-  ```javascript
-  gtag('consent', 'default', {
-    'ad_storage': 'denied',
-    'analytics_storage': 'denied',
-    'ad_user_data': 'denied',
-    'ad_personalization': 'denied'
-  });
-  ```
-- **Operational Effect**:
-  1. No cookies (`_ga`, etc.) or `localStorage` tokens are created on the user's browser.
-  2. Analytics requests are transmitted as stateless, anonymous statistical pings without persistent identifiers.
-  3. No cross-site or cross-session tracking occurs.
-  4. Fully compliant with EU ePrivacy rules without requiring a cookie consent banner.
-- **Graceful Open-Source Fallback**:
-  - In Toiminimi Flow, telemetry is 100% disabled if `VITE_GA_MEASUREMENT_ID` is empty. Anyone self-hosting or cloning the application runs a completely untracked, offline instance by default.
+- Toiminimi Flow loads **zero analytics trackers, zero advertising SDKs, and zero third-party telemetry scripts**.
+- No tracking cookies or cross-session identifiers are created on the user's device.
+- No cookie consent banner is required because the app only uses strictly necessary on-device browser storage (`localStorage` and IndexedDB) to save the user's own bookkeeping ledger and snapshots locally.
 
 ---
 

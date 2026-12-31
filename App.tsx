@@ -260,10 +260,10 @@ const App: React.FC = () => {
               </button>
             )}
 
-            {/* Future Tier 2 Auth / Cloud Sync Reserved Slot */}
+            {/* Local-only mode indicator */}
             <div 
               className="hidden lg:flex items-center text-slate-400 pl-2 border-l border-slate-200 text-xs" 
-              title="Tier 1 Local Mode active"
+              title="Local-only mode: data stays on this device"
             >
               <span className="w-2 h-2 rounded-full bg-slate-300 mr-1.5"></span>
               <span className="font-medium text-[11px] text-slate-500">Local</span>

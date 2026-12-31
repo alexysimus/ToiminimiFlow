@@ -3,41 +3,16 @@
 
 ---
 
-## 1. Architectural Philosophy: The Two-Tier Privacy Model
+## 1. Architectural Philosophy: Local-First, Zero-Backend Privacy
 
 Toiminimi Flow is designed for Finnish sole traders (*toiminimiyrittäjät / yksityiset elinkeinonharjoittajat*). Accounting data contains sensitive personal income, billing rates, client identities, and profit margins.
 
-To balance zero-friction onboarding with modern multi-device convenience, the system is architected in **Two Distinct Tiers**:
+The application runs strictly as a **local-first, zero-backend client app**:
 
-```
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                                 TOIMINIMI FLOW SUITE                                   │
-└───────────────────────────────────────────┬────────────────────────────────────────────┘
-                                            │
-               ┌────────────────────────────┴────────────────────────────┐
-               ▼                                                         ▼
-┌──────────────────────────────────────────────┐ ┌──────────────────────────────────────────────┐
-│  Tier 1: Instant Local Mode (Unregistered)   │ │  Tier 2: Registered Cloud Sync (Firebase)    │
-├──────────────────────────────────────────────┤ ├──────────────────────────────────────────────┤
-│ • Zero signup or login required              │ │ • Google & Apple Sign-In ONLY                │
-│ • Runs 100% on-device in browser storage     │ │ • Firebase Authentication backend            │
-│ • No backend servers or user tracking        │ │ • Cloud receipt archival (Drive/iCloud/GCS)  │
-│ • Receipts stored via Link / File Path       │ │ • Seamless cross-device encrypted sync       │
-│ • Complete single-entry bookkeeping & PDF    │ │ • Zero cloud lock-in: user owns their data   │
-│ • Form 5 & VAT OmaVero 1-click helpers       │ │ • Total privacy: only Auth ID is preserved   │
-└──────────────────────────────────────────────┘ └──────────────────────────────────────────────┘
-```
-
-### Tier 1: Instant Guest Mode (Current Baseline)
-- **Zero Signup Friction**: Sole traders can start using the application immediately without creating an account or providing email/passwords.
-- **Client-Side Zero Knowledge**: Ledger data is stored strictly in browser storage (`localStorage` / Cache). No telemetry, no third-party ad tracking, no corporate database.
-- **External Receipt Links & Local Paths**: Because browser `localStorage` is capped at ~5MB, receipts are referenced as URLs (Google Drive, iCloud, Dropbox, OneDrive) or local paths (`/receipts/2026/01.pdf`). This ensures storage remains practically unlimited and lightning-fast.
-- **Complete Feature Parity**: Full invoicing, PDF generation, tax calculations, Form 5 mapping, and JSON backup/restore work 100% offline.
-
-### Tier 2: Registered Cloud Sync (Firebase Backend Roadmap)
-- **Authentication**: Strict **Google OAuth** and **Apple Sign-In** only. No custom password databases, no unvetted credential storage.
-- **Personal Cloud Storage**: Receipts upload directly to personal cloud storage (Google Drive, iCloud, or Firebase Cloud Storage).
-- **Encrypted Sync**: Firebase Firestore / Storage manages cross-device synchronization between mobile and desktop while maintaining end-to-end data ownership.
+- **Zero Signup & Zero Backend**: No user accounts, no authentication servers, no cloud databases, and no telemetry or ad tracking.
+- **Client-Side Storage**: Ledger data stays strictly in browser storage (`localStorage` for active state, IndexedDB for git-like snapshots and File System Access API folder handles).
+- **External Receipt Links & Local Folder Access**: Because browser `localStorage` is capped at ~5MB, receipts are referenced as URLs (for example your own Google Drive, iCloud, Dropbox, or OneDrive share link) or local file names/paths resolved via the W3C File System Access API.
+- **User-Owned Multi-Device Workflows**: Complete invoicing, PDF generation, tax calculations, Form 5 mapping, and JSON backup/restore work 100% offline. Multi-device transfers use exported JSON backups (or a local folder synced by your own OS cloud client) merged safely via the Smart Merge engine.
 
 ---
 
@@ -189,44 +164,35 @@ flowchart LR
         Brand["config/brand.ts"]
         EnvEx[".env.example"]
         Funding[".github/FUNDING.yml"]
-        FirebaseJson["firebase.json"]
+        FirebaseJson["firebase.json (Static Hosting)"]
     end
 
     subgraph Layer2 ["2. Local Development (Ignored)"]
         EnvLocal[".env / .env.local"]
     end
 
-    subgraph Layer3 ["3. Production Secrets (External)"]
-        GHA["GitHub Repository Secrets"]
-        FBConsole["Firebase Console (OAuth / Apple .p8)"]
+    subgraph Layer3 ["3. Static Build & Deploy"]
+        StaticHost["Static Host (dist/)"]
     end
 
     EnvLocal -->|Vite Dev Build| Runtime["App Client Runtime"]
-    GHA -->|CI/CD Deploy| Runtime
     Brand --> Runtime
-    FBConsole -.->|OAuth Token Flow| Runtime
+    StaticHost -->|HTTPS Static Assets| Runtime
 ```
 
 ### 1. Centralized Brand & Metadata Hub (`config/brand.ts`)
 - Manages creator attribution, Ko-fi coffee sponsorship links, GitHub repository URLs, and instance production domains (configured via `VITE_APP_URL`, e.g., `example.fi`).
 - Contains reactive getters (`isCustomDomainConfigured`, `hasSponsorLink`) ensuring UI cards gracefully hide or display sponsor links without code edits.
 
-### 2. Tier 2 Firebase Authentication Blueprint (Planned)
-- Supports **Google Sign-In** and **Apple Native Sign-In** strictly via standard OAuth providers.
-- No user credentials, passwords, or emails are stored in an application database.
-- Private Apple `.p8` keys reside exclusively within the Firebase Console and never touch git commits or client code.
-- If Firebase environment variables are omitted or empty, the app seamlessly defaults to 100% offline Tier 1 Guest Mode.
-
-### 3. Cookieless GDPR Telemetry Pipeline (Planned)
-- Telemetry wrapper loaded conditionally only when `VITE_GA_MEASUREMENT_ID` is present.
-- Configured with Google Consent Mode v2 (`analytics_storage: 'denied'`, `ad_storage: 'denied'`).
-- Sends stateless, aggregate technical pings without writing cookies or tracking identifiers across sessions, exempting the application from mandatory EU cookie consent modals.
+### 2. Static Hosting & Zero Analytics
+- `firebase.json` configures static file hosting, security headers, and caching for `dist/` only. No Firebase Auth, Firestore, Cloud Storage, or backend functions are used.
+- No analytics SDKs or tracking scripts are loaded, so zero cookies or cross-session identifiers are created and no cookie consent banner is required.
 
 ---
 
-## 7. Sync-Ready Storage & Zero-Storage Receipt Architecture
+## 7. Local Folder & Zero-Storage Receipt Architecture
 
-To prepare the application for eventual multi-device cloud synchronization (Google Drive `appDataFolder` / iCloud) without introducing breaking schema migrations or bloat, storage services operate under the following engineering specifications:
+To support multi-device JSON backups and linked OS-synced folders (for example a local Google Drive, OneDrive, or iCloud folder) without introducing backend accounts or `localStorage` bloat, storage services operate under the following engineering specifications:
 
 ```
 ┌───────────────────────────────────────────────────────────────────────────────────────┐
@@ -269,7 +235,7 @@ To prepare the application for eventual multi-device cloud synchronization (Goog
 
 ### 3. Sync-Ready Metadata & Tombstones (Schema v2)
 - **Cryptographic UUIDv4 Identifiers**: All entities use `crypto.randomUUID()` guaranteeing globally unique keys across distributed devices.
-- **Soft Deletion & Tombstones**: Record deletions set a `deletedAt: string` ISO timestamp rather than immediately deleting records from storage. This guarantees that when cloud sync is connected, a deletion on Device A correctly propagates to Device B instead of being resurrected as a "new" record.
+- **Soft Deletion & Tombstones**: Record deletions set a `deletedAt: string` ISO timestamp rather than immediately deleting records from storage. This ensures that when merging two JSON backups across devices, a deletion on Device A correctly propagates to Device B instead of being resurrected as a "new" record.
 - **Dirty Tracking**: `dirtyCount` increments on every create, update, or soft-delete, tracking unsynced mutations and warning users in the Data Backup view when unexported ledger changes exist.
 - **Purge Utility**: `storageService.purgeTombstones()` provides an on-demand maintenance action in Data Backup to permanently clean up deleted records when desired.
 

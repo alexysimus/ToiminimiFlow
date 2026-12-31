@@ -51,7 +51,7 @@ Before submitting a Pull Request, please ensure your code follows these project 
    - Reference numbers must use the standard 7-3-1 modulo 10 checksum algorithm.
    - Any statutory tax calculations must align with [`docs/FINNISH_TAX_ENGINE.md`](docs/FINNISH_TAX_ENGINE.md).
 3. **Privacy & Security**:
-   - Maintain the **Zero-Knowledge** architecture: Tier 1 Guest Mode must remain fully operational without requiring server-side logins or external database connections.
+   - Maintain the **local-first, zero-backend** architecture: all bookkeeping features must remain 100% operational offline in the browser with zero logins, trackers, or external database connections.
    - Never commit real personal or financial data.
 
 ---
@@ -95,8 +95,8 @@ Both commands must exit with code `0` (zero errors).
 
 Before opening your Pull Request, verify:
 - [ ] No `.env` or `.env.local` files are tracked in git (`git status`).
-- [ ] No personal API keys, Apple `.p8` keys, or service account credentials appear in diffs.
+- [ ] No personal API keys, tokens, or service account credentials appear in diffs.
 - [ ] All new user-facing environment variables are documented with dummy placeholders in `.env.example`.
 - [ ] Public branding or project links are referenced through `config/brand.ts`.
-- [ ] Synthetic Finnish test data is used (e.g. `1234567-8` for Y-tunnus, `FI21 1234...` for IBAN).
+- [ ] Synthetic Finnish test data is used (e.g. `1234567-8` for Y-tunnus, `FI21 1234 5600 0007 85` for IBAN).
 - [ ] `npm run lint` and `npm run build` both exit with `0` errors.
