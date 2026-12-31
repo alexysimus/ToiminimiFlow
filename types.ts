@@ -1,4 +1,4 @@
-export type UnitType = 'item' | 'hour';
+export type UnitType = 'item' | 'hour' | 'day' | 'month' | 'km';
 
 export enum ExpenseCategory {
   MATERIALS = 'Materials & Supplies (Aineet ja tarvikkeet)',
@@ -28,6 +28,7 @@ export interface BankAccount {
   label: string;
   iban: string;
   bic: string;
+  accountHolderName?: string; // Exact registered account holder name for EU VoP matching
 }
 
 export interface InvoiceItem {
@@ -36,8 +37,9 @@ export interface InvoiceItem {
   dateOfWork: string;
   quantity: number;
   unit: UnitType;
-  unitPrice: number; // VAT included or net depending on toggle, standard is VAT included in form
-  vatRate: number; // e.g. 25.5, 14, 10, 0
+  unitPrice: number; // VAT-exclusive or VAT-inclusive depending on item.vatIncluded (falls back to Invoice.vatIncluded)
+  vatRate: number; // e.g. 25.5, 13.5, 10, 0
+  vatIncluded?: boolean; // false = unitPrice excludes VAT (default for new items); undefined falls back to Invoice.vatIncluded ?? true
 }
 
 export interface Invoice {
@@ -47,6 +49,8 @@ export interface Invoice {
   dueDate: string;
   paymentDuration: number;
   referenceNumber: string;
+  referenceFormat?: 'fi' | 'rf' | 'unstructured';
+  vatIncluded?: boolean; // false = unitPrice excludes VAT (default for new invoices); undefined/true = legacy VAT-inclusive
   isPaid?: boolean;
   paidDate?: string;
   
@@ -57,6 +61,7 @@ export interface Invoice {
   senderPhone: string;
   senderIban: string;
   senderBic: string;
+  senderAccountHolderName?: string; // Optional override for EU VoP account holder name
 
   recipientId?: string;
   recipientName: string;

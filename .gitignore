@@ -37,6 +37,7 @@ scripts/
 AI_WRITING_PERSONA.md
 
 # Local data backups & exports
+Toiminimi Data/
 *.backup.json
 *backup*.json
 *snapshot*.json

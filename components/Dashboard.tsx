@@ -12,13 +12,14 @@ import {
 import { storageService } from '../services/storageService';
 import { receiptFileService } from '../services/receiptFileService';
 import { veroTaxEngine, VERO_CONSTANTS, VERO_LINKS } from '../services/veroTaxEngine';
+import { calculateInvoiceItemTotals, calculateInvoiceTotals } from '../services/invoiceCalculations';
 import { generateInvoicePDF } from '../services/pdfService';
 import { PrepaymentGuideModal } from './PrepaymentGuideModal';
 import { SalesSettlementModal } from './SalesSettlementModal';
 import { TextReveal } from './ui/TextReveal';
 import { BottomSheet } from './ui/BottomSheet';
 import { 
-  formatFinnishCurrency, formatFinnishDate, formatFinnishPercent, formatFinnishNumber, formatFinnishIban, formatFinnishReference 
+  formatFinnishCurrency, formatFinnishDate, formatFinnishPercent, formatFinnishNumber, formatFinnishIban, formatFinnishReference, formatInvoiceUnit 
 } from '../services/formatUtils';
 import { 
   Invoice, Expense, SalesSettlement, Tab, AuditLogEntry, TaxSettings, IncomeCalculationMode 
@@ -768,7 +769,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                   </tr>
                 ) : (
                   filteredInvoices.map((inv) => {
-                    const gross = inv.items.reduce((s, i) => s + (i.quantity * i.unitPrice), 0);
+                    const gross = calculateInvoiceTotals(inv).total;
                     return (
                       <tr 
                         key={inv.id} 
@@ -979,7 +980,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
               </div>
             ) : (
               filteredInvoices.map((inv) => {
-                const gross = inv.items.reduce((s, i) => s + (i.quantity * i.unitPrice), 0);
+                const gross = calculateInvoiceTotals(inv).total;
                 return (
                   <div
                     key={inv.id}
@@ -1167,15 +1168,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             {/* Invoice Specific Detailed Inspector */}
             {selectedItem.type === 'invoice' && (() => {
               const inv = selectedItem.item as Invoice;
-              const gross = inv.items.reduce((s, i) => s + (i.quantity * i.unitPrice), 0);
+              const invTotals = calculateInvoiceTotals(inv);
+              const gross = invTotals.total;
               return (
                 <div className="space-y-4 text-xs">
                   {/* Big Number Card */}
                   <div className="p-4 bg-[#EDF4FC] rounded-2xl border border-[#BFDBFE] flex items-center justify-between">
-                    <div>
+                    <div className="space-y-1">
                       <span className="text-[10px] font-bold text-[#003580] uppercase tracking-wider block">Total Amount Due</span>
                       <div className="text-2xl font-bold font-mono text-[#003580] tabular-nums">
                         {formatFinnishCurrency(gross)}
+                      </div>
+                      <div className="text-[11px] font-mono text-slate-600 tabular-nums">
+                        Net {formatFinnishCurrency(invTotals.exclVat)} · VAT {formatFinnishCurrency(invTotals.vat)}
                       </div>
                     </div>
                     <button
@@ -1228,17 +1233,20 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                   <div className="space-y-2">
                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Line Items ({inv.items.length})</span>
                     <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
-                      {inv.items.map((item, idx) => (
+                      {inv.items.map((item, idx) => {
+                        const lineTotals = calculateInvoiceItemTotals(item, invTotals.vatIncluded);
+                        return (
                         <div key={idx} className="p-3 flex justify-between items-start text-xs">
                           <div className="min-w-0 pr-2">
                             <span className="font-semibold text-slate-800 block truncate">{item.description}</span>
-                            <span className="text-[10px] text-slate-500">{item.quantity} {item.unit} · VAT {item.vatRate}%</span>
+                            <span className="text-[10px] text-slate-500">{item.quantity} {formatInvoiceUnit(item.unit)} · VAT {formatFinnishPercent(item.vatRate)}</span>
                           </div>
                           <span className="font-mono font-bold text-slate-900 tabular-nums whitespace-nowrap">
-                            {formatFinnishCurrency(item.quantity * item.unitPrice)}
+                            {formatFinnishCurrency(lineTotals.grossTotal)}
                           </span>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
 

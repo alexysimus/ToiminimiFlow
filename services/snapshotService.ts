@@ -16,6 +16,7 @@
 import { storageService } from './storageService';
 import { receiptFileService } from './receiptFileService';
 import { veroTaxEngine } from './veroTaxEngine';
+import { calculateInvoiceTotals } from './invoiceCalculations';
 import { 
   LedgerSnapshot, SnapshotDiffSummary, EntityDiffItem, SnapshotKpiSummary,
   Invoice, Expense, SalesSettlement, MileageEntry, HomeOfficeDeduction, 
@@ -232,11 +233,11 @@ export const snapshotService = {
       'invoice',
       (i) => `Invoice #${i.invoiceNumber || 'Draft'} (${i.recipientName || 'No client'})`,
       (i) => {
-        const total = (i.items || []).reduce((s, it) => s + (it.quantity * it.unitPrice), 0);
+        const total = calculateInvoiceTotals(i).total;
         return `${total.toFixed(2)} € · ${i.isPaid ? 'PAID' : 'UNPAID'}`;
       },
       (base, target) => {
-        const getTot = (inv?: Invoice) => (inv?.items || []).reduce((s, it) => s + (it.quantity * it.unitPrice), 0);
+        const getTot = (inv?: Invoice) => (inv ? calculateInvoiceTotals(inv).total : 0);
         return getTot(target) - getTot(base);
       }
     );

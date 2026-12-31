@@ -1,13 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Trash2, Save, Download, Edit3, CheckCircle2, Building, User, Calendar, CreditCard } from 'lucide-react';
+import { Plus, Trash2, Save, Download, Edit3, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { Invoice, InvoiceItem, Customer } from '../types';
 import { storageService } from '../services/storageService';
 import { generateInvoicePDF } from '../services/pdfService';
-import { formatFinnishCurrency, formatFinnishIban, formatFinnishReference } from '../services/formatUtils';
+import { formatFinnishCurrency, formatFinnishIban, formatFinnishPercent, INVOICE_UNIT_OPTIONS } from '../services/formatUtils';
+import { calculateInvoiceItemTotals, calculateInvoiceTotals } from '../services/invoiceCalculations';
 
 const InvoiceForm: React.FC = () => {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const businessInfo = storageService.getBusinessInfo();
+  const taxSettings = storageService.getTaxSettings();
+  const isVatExempt = taxSettings.vatPeriod === 'exempt';
 
   const [invoice, setInvoice] = useState<Invoice>(() => {
     const editId = localStorage.getItem('flow_edit_invoice_id');
@@ -29,14 +32,19 @@ const InvoiceForm: React.FC = () => {
           invoiceDate: new Date().toISOString().split('T')[0],
           dueDate: '',
           referenceNumber: '',
+          vatIncluded: source.vatIncluded ?? true,
           isPaid: false,
-          items: source.items.map(i => ({ ...i, id: storageService.generateId() })),
+          items: source.items.map(i => ({
+            ...i,
+            id: storageService.generateId(),
+            vatIncluded: i.vatIncluded ?? source.vatIncluded ?? true,
+          })),
           createdAt: new Date().toISOString()
         };
       }
     }
 
-    // Default Empty Invoice
+    // Default Empty Invoice (new invoices default to prices excluding VAT)
     return {
       id: '',
       invoiceNumber: '',
@@ -44,6 +52,7 @@ const InvoiceForm: React.FC = () => {
       dueDate: '',
       paymentDuration: 14,
       referenceNumber: '',
+      vatIncluded: false,
       isPaid: false,
       
       senderName: businessInfo.name,
@@ -65,8 +74,10 @@ const InvoiceForm: React.FC = () => {
   });
 
   const [isEditingMode] = useState(() => !!localStorage.getItem('flow_edit_invoice_id'));
-  const [totals, setTotals] = useState({ exclVat: 0, vat: 0, total: 0 });
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const vatIncluded = invoice.vatIncluded ?? true;
+  const totals = calculateInvoiceTotals(invoice);
+  const hasNonZeroVatWhileExempt = isVatExempt && invoice.items.some(item => (item.vatRate || 0) > 0);
 
   useEffect(() => {
     setCustomers(storageService.getCustomers());
@@ -94,27 +105,6 @@ const InvoiceForm: React.FC = () => {
       setInvoice(prev => ({ ...prev, id: storageService.generateId() }));
     }
   }, []);
-
-  useEffect(() => {
-    let excl = 0;
-    let vatSum = 0;
-
-    invoice.items.forEach(item => {
-      const gross = (item.quantity || 0) * (item.unitPrice || 0);
-      const rate = item.vatRate || 0;
-      const net = rate > 0 ? gross / (1 + (rate / 100)) : gross;
-      const vat = gross - net;
-
-      excl += net;
-      vatSum += vat;
-    });
-
-    setTotals({
-      exclVat: excl,
-      vat: vatSum,
-      total: excl + vatSum
-    });
-  }, [invoice.items]);
 
   const handleDateOrDurationChange = (field: 'invoiceDate' | 'paymentDuration', val: any) => {
     const newDateStr = field === 'invoiceDate' ? val : invoice.invoiceDate;
@@ -151,7 +141,8 @@ const InvoiceForm: React.FC = () => {
       quantity: 1,
       unit: 'item',
       unitPrice: 0,
-      vatRate: 25.5
+      vatRate: isVatExempt ? 0 : 25.5,
+      vatIncluded: false,
     };
     setInvoice(prev => ({ ...prev, items: [...prev.items, newItem] }));
   };
@@ -392,7 +383,7 @@ const InvoiceForm: React.FC = () => {
 
       {/* Grouped Inset Section 3: Services / Products Line Items */}
       <div className="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/80 shadow-xs space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <h3 className="text-xs font-bold text-[#003580] uppercase tracking-wider">
             4. Line Items (Goods & Services)
           </h3>
@@ -401,79 +392,149 @@ const InvoiceForm: React.FC = () => {
           </span>
         </div>
 
+        {hasNonZeroVatWhileExempt && (
+          <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs flex items-start space-x-2" role="alert">
+            <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
+            <span>
+              Your Tax Settings are set to <strong>VAT-exempt (ALV-vapautettu)</strong>. Line items with non-zero VAT should normally only be used if you are registered for VAT in OmaVero.
+            </span>
+          </div>
+        )}
+
         <div className="space-y-3">
-          {invoice.items.map((item, index) => (
+          {invoice.items.map((item, index) => {
+            const itemVatIncluded = item.vatIncluded ?? vatIncluded;
+            const lineTotals = calculateInvoiceItemTotals(item, vatIncluded);
+            return (
             <div 
               key={item.id} 
               className="bg-slate-50/70 p-3.5 sm:p-4 rounded-xl border border-slate-200 space-y-3"
             >
-              {/* Responsive Line Item: Apple HIG Inset Card Layout */}
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
-                <div className="sm:col-span-4">
-                  <label className="text-xs font-semibold text-slate-700 mb-1 block">Description / Specification *</label>
-                  <input 
-                    placeholder="e.g. Web development services" 
-                    value={item.description} 
-                    onChange={(e) => updateItem(index, 'description', e.target.value)} 
-                    className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-base sm:text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#003580] min-h-[44px]" 
-                  />
+              {/* Responsive Line Item: 2-row balanced grid (no label wrapping, no select truncation) */}
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                  <div className="sm:col-span-8">
+                    <label className="text-xs font-semibold text-slate-700 mb-1 block">Description / Specification *</label>
+                    <input 
+                      placeholder="e.g. Web development services" 
+                      value={item.description} 
+                      onChange={(e) => updateItem(index, 'description', e.target.value)} 
+                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-base sm:text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#003580] min-h-[44px]" 
+                    />
+                  </div>
+
+                  <div className="sm:col-span-4">
+                    <label className="text-xs font-semibold text-slate-700 mb-1 block">Date of Work</label>
+                    <input 
+                      type="date" 
+                      value={item.dateOfWork} 
+                      onChange={(e) => updateItem(index, 'dateOfWork', e.target.value)} 
+                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-base sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#003580] min-h-[44px]" 
+                    />
+                  </div>
                 </div>
 
-                <div className="sm:col-span-2">
-                  <label className="text-xs font-semibold text-slate-700 mb-1 block">Date of Work</label>
-                  <input 
-                    type="date" 
-                    value={item.dateOfWork} 
-                    onChange={(e) => updateItem(index, 'dateOfWork', e.target.value)} 
-                    className="w-full bg-white border border-slate-200 rounded-xl px-2 py-2 text-base sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#003580] min-h-[44px]" 
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 sm:col-span-3 gap-2">
-                  <div>
+                <div className="grid grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+                  <div className="col-span-1 lg:col-span-2">
                     <label className="text-xs font-semibold text-slate-700 mb-1 block">Quantity</label>
                     <input 
                       type="number" 
+                      inputMode="decimal"
                       step="0.5" 
-                      value={item.quantity} 
-                      onChange={(e) => updateItem(index, 'quantity', parseFloat(e.target.value) || 0)} 
-                      className="w-full bg-white border border-slate-200 rounded-xl px-2 py-2 text-base sm:text-sm text-center font-mono font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#003580] min-h-[44px]" 
+                      min="0"
+                      placeholder="1"
+                      value={item.quantity === 0 ? '' : item.quantity} 
+                      onChange={(e) => updateItem(index, 'quantity', e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)} 
+                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-base sm:text-sm text-center font-mono font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#003580] min-h-[44px]" 
                     />
                   </div>
 
-                  <div>
-                    <label className="text-xs font-semibold text-slate-700 mb-1 block">Unit Price</label>
+                  <div className="col-span-1 lg:col-span-2">
+                    <label className="text-xs font-semibold text-slate-700 mb-1 block">Unit</label>
+                    <select
+                      value={item.unit || 'item'}
+                      onChange={(e) => updateItem(index, 'unit', e.target.value)}
+                      className="w-full bg-white border border-slate-200 rounded-xl pl-3 pr-7 py-2 text-base sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#003580] min-h-[44px]"
+                    >
+                      {INVOICE_UNIT_OPTIONS.map(opt => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="col-span-2 sm:col-span-1 lg:col-span-2">
+                    <label className="text-xs font-semibold text-slate-700 mb-1 block whitespace-nowrap">
+                      {itemVatIncluded ? 'Price (incl. VAT)' : 'Price (excl. VAT)'}
+                    </label>
                     <input 
                       type="number" 
+                      inputMode="decimal"
                       step="0.01" 
-                      value={item.unitPrice} 
-                      onChange={(e) => updateItem(index, 'unitPrice', parseFloat(e.target.value) || 0)} 
-                      className="w-full bg-white border border-slate-200 rounded-xl px-2 py-2 text-base sm:text-sm text-right font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#003580] min-h-[44px]" 
+                      min="0"
+                      placeholder="0"
+                      value={item.unitPrice === 0 ? '' : item.unitPrice} 
+                      onChange={(e) => updateItem(index, 'unitPrice', e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)} 
+                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-base sm:text-sm text-right font-mono font-bold text-slate-900 placeholder:text-slate-400 placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-[#003580] min-h-[44px]" 
                     />
                   </div>
-                </div>
 
-                <div className="sm:col-span-3">
-                  <label className="text-xs font-semibold text-slate-700 mb-1 block">VAT Rate (ALV)</label>
-                  <select 
-                    value={item.vatRate} 
-                    onChange={(e) => updateItem(index, 'vatRate', parseFloat(e.target.value))} 
-                    className="w-full bg-white border border-slate-200 rounded-xl px-2 py-2 text-base sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#003580] min-h-[44px]"
-                  >
-                    <option value={25.5}>25,5 % (General VAT rate)</option>
-                    <option value={13.5}>13,5 % (Reduced VAT rate)</option>
-                    <option value={10}>10 % (Periodicals)</option>
-                    <option value={0}>0 % (Zero rate / Reverse charge)</option>
-                  </select>
+                  <div className="col-span-2 sm:col-span-1 lg:col-span-3">
+                    <span className="text-xs font-semibold text-slate-700 mb-1 block">Price Basis</span>
+                    <div className="grid grid-cols-2 rounded-xl border border-slate-200 bg-white p-0.5 min-h-[44px]" role="group" aria-label="Item VAT pricing mode">
+                      <button
+                        type="button"
+                        aria-pressed={!itemVatIncluded}
+                        onClick={() => updateItem(index, 'vatIncluded', false)}
+                        className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold transition whitespace-nowrap ${
+                          !itemVatIncluded
+                            ? 'bg-[#003580] text-white shadow-2xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Excl. VAT
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={itemVatIncluded}
+                        onClick={() => updateItem(index, 'vatIncluded', true)}
+                        className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold transition whitespace-nowrap ${
+                          itemVatIncluded
+                            ? 'bg-[#003580] text-white shadow-2xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Incl. VAT
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="col-span-2 lg:col-span-3">
+                    <label className="text-xs font-semibold text-slate-700 mb-1 block">VAT Rate (ALV)</label>
+                    <select 
+                      value={item.vatRate} 
+                      onChange={(e) => updateItem(index, 'vatRate', parseFloat(e.target.value))} 
+                      className="w-full bg-white border border-slate-200 rounded-xl pl-3 pr-8 py-2 text-base sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#003580] min-h-[44px]"
+                    >
+                      <option value={25.5}>25,5 % - General</option>
+                      <option value={13.5}>13,5 % - Reduced</option>
+                      <option value={10}>10 % - Periodicals</option>
+                      <option value={0}>0 % - Zero / Exempt</option>
+                    </select>
+                  </div>
                 </div>
               </div>
 
               {/* Row Total & Delete button */}
-              <div className="flex items-center justify-between pt-2 border-t border-slate-200/60 text-xs sm:text-sm">
-                <span className="font-mono text-slate-600">
-                  Line Total: <strong className="font-bold text-slate-900 tabular-nums">{formatFinnishCurrency((item.quantity || 0) * (item.unitPrice || 0))}</strong>
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/60 text-xs">
+                <div className="font-mono text-slate-600 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span>Net {formatFinnishCurrency(lineTotals.netTotal)}</span>
+                  <span className="text-slate-300">·</span>
+                  <span>+VAT {formatFinnishCurrency(lineTotals.vatAmount)}</span>
+                  <span className="text-slate-300">·</span>
+                  <strong className="font-bold text-slate-900">Gross {formatFinnishCurrency(lineTotals.grossTotal)}</strong>
+                </div>
                 <button 
+                  type="button"
                   onClick={() => removeItem(index)} 
                   className="p-2 text-slate-400 hover:text-rose-600 active:scale-95 transition min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg"
                   title="Delete row"
@@ -482,7 +543,8 @@ const InvoiceForm: React.FC = () => {
                 </button>
               </div>
             </div>
-          ))}
+            );
+          })}
 
           {invoice.items.length === 0 && (
             <div className="py-8 text-center text-slate-400 text-xs border border-dashed border-slate-200 rounded-xl">
@@ -507,10 +569,18 @@ const InvoiceForm: React.FC = () => {
             <span>Total (excl. VAT / net):</span>
             <span className="font-mono font-medium tabular-nums ml-4">{formatFinnishCurrency(totals.exclVat)}</span>
           </div>
-          <div className="flex justify-between text-xs text-slate-600">
-            <span>Total VAT:</span>
-            <span className="font-mono font-medium tabular-nums ml-4">{formatFinnishCurrency(totals.vat)}</span>
-          </div>
+          {totals.byRate.map(row => (
+            <div key={row.vatRate} className="flex justify-between text-xs text-slate-600">
+              <span>VAT {formatFinnishPercent(row.vatRate)} (base {formatFinnishCurrency(row.taxableBase)}):</span>
+              <span className="font-mono font-medium tabular-nums ml-4">{formatFinnishCurrency(row.vatAmount)}</span>
+            </div>
+          ))}
+          {totals.byRate.length === 0 && (
+            <div className="flex justify-between text-xs text-slate-600">
+              <span>Total VAT:</span>
+              <span className="font-mono font-medium tabular-nums ml-4">{formatFinnishCurrency(totals.vat)}</span>
+            </div>
+          )}
           <div className="flex justify-between text-base font-bold text-slate-900 pt-1 border-t border-[#BFDBFE]">
             <span>Total Payable:</span>
             <span className="font-mono text-[#003580] tabular-nums ml-4">{formatFinnishCurrency(totals.total)}</span>

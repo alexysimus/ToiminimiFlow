@@ -105,3 +105,17 @@ export const parseFinnishNumber = (input: string | number): number => {
   const parsed = parseFloat(sanitized);
   return isNaN(parsed) ? 0 : parsed;
 };
+
+export const INVOICE_UNIT_OPTIONS: ReadonlyArray<{ value: string; label: string; shortLabel: string }> = [
+  { value: 'item', label: 'pcs (kpl)', shortLabel: 'pcs' },
+  { value: 'hour', label: 'hour (t)', shortLabel: 'h' },
+  { value: 'day', label: 'day (pv)', shortLabel: 'pv' },
+  { value: 'month', label: 'month (kk)', shortLabel: 'kk' },
+  { value: 'km', label: 'km', shortLabel: 'km' },
+];
+
+export const formatInvoiceUnit = (unit?: string, short = false): string => {
+  const match = INVOICE_UNIT_OPTIONS.find(opt => opt.value === unit);
+  if (!match) return unit || 'pcs';
+  return short ? match.shortLabel : match.label;
+};

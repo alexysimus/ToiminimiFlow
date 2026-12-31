@@ -3,6 +3,7 @@ import {
   TaxSettings, Form5Breakdown, TaxDeadline, ExpenseCategory,
   LedgerSummary2026, IncomeCalculationMode
 } from '../types';
+import { calculateInvoiceTotals } from './invoiceCalculations';
 
 export const VERO_CONSTANTS = {
   MILEAGE_RATE_2026: 0.55,                // 0,55 €/km (Verohallinnon vahvistama kilometrikorvaus 2026)
@@ -155,20 +156,10 @@ export const veroTaxEngine = {
 
     yearInvoices.forEach(inv => {
       const isPaid = Boolean(inv.isPaid);
-      let invGross = 0;
-      let invNet = 0;
-      let invVat = 0;
-
-      inv.items.forEach(item => {
-        const lineGross = (item.quantity || 0) * (item.unitPrice || 0);
-        const vatRate = item.vatRate || 0;
-        const lineNet = vatRate > 0 ? lineGross / (1 + (vatRate / 100)) : lineGross;
-        const lineVat = lineGross - lineNet;
-
-        invGross += lineGross;
-        invNet += lineNet;
-        invVat += lineVat;
-      });
+      const invTotals = calculateInvoiceTotals(inv);
+      const invGross = invTotals.total;
+      const invNet = invTotals.exclVat;
+      const invVat = invTotals.vat;
 
       if (isPaid) {
         paidInvoicesCount++;
