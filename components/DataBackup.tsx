@@ -1,7 +1,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { 
   Download, Upload, ShieldAlert, Database, Check, CheckCircle2, 
-  AlertCircle, Folder, FolderOpen, Trash2, Clock, Bookmark, 
+  AlertCircle, Trash2, Bookmark, FolderOpen,
   History, GitBranch, RotateCcw, Pin, ChevronDown, ChevronUp, 
   Plus, Edit2, Layers, Eye
 } from 'lucide-react';
@@ -9,14 +9,16 @@ import { storageService } from '../services/storageService';
 import { receiptFileService, buildDatedBackupFileName } from '../services/receiptFileService';
 import { snapshotService } from '../services/snapshotService';
 import { formatFinnishDate, formatFinnishCurrency } from '../services/formatUtils';
+import { useArchiveFolder } from '../hooks/useArchiveFolder';
+import { ArchiveFolderBadge } from './ui/ArchiveFolderBadge';
 import { SyncMetadata, LedgerSnapshot, SnapshotDiffSummary } from '../types';
 
 const DataBackup: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [syncMeta, setSyncMeta] = useState<SyncMetadata>(() => storageService.getSyncMetadata());
-  const [linkedFolder, setLinkedFolder] = useState<string | null>(null);
-  const [isConnectingFolder, setIsConnectingFolder] = useState(false);
+  const { status: archiveStatus, layoutInfo: archiveLayout, activeYear } = useArchiveFolder();
+  const linkedFolder = archiveStatus.dirName;
   
   // Version History State
   const [snapshots, setSnapshots] = useState<LedgerSnapshot[]>([]);
@@ -40,7 +42,6 @@ const DataBackup: React.FC = () => {
 
   const refreshState = async () => {
     setSyncMeta(storageService.getSyncMetadata());
-    receiptFileService.getReceiptDirectoryName().then(setLinkedFolder);
     
     setIsLoadingHistory(true);
     try {
@@ -55,6 +56,24 @@ const DataBackup: React.FC = () => {
     } finally {
       setIsLoadingHistory(false);
     }
+  };
+
+  const handleSaveBackupToArchive = async () => {
+    const data = storageService.exportAllData();
+    const res = await receiptFileService.writeBackupToFolder(activeYear, data);
+    if (res.success) {
+      refreshState();
+      setStatusMessage({
+        text: `Unencrypted JSON backup saved to ${res.relativePath || res.fileName} (and toiminimi_latest_backup.json).`,
+        type: 'success',
+      });
+    } else {
+      setStatusMessage({
+        text: 'Could not write to Archive Folder. Reconnect the folder or use Download Copy (.json).',
+        type: 'error',
+      });
+    }
+    setTimeout(() => setStatusMessage(null), 4500);
   };
 
   const handleExport = () => {
@@ -162,9 +181,14 @@ const DataBackup: React.FC = () => {
       const snap = await snapshotService.createSnapshot({
         note: 'Manual Snapshot from Backup view',
         tag: 'manual',
-        syncToFolder: Boolean(linkedFolder)
+        syncToFolder: archiveStatus.state === 'connected'
       });
-      setStatusMessage({ text: `Snapshot #${snap.shortHash} saved to Version History!`, type: 'success' });
+      setStatusMessage({
+        text: archiveStatus.state === 'connected'
+          ? `Snapshot #${snap.shortHash} saved to Version History and ${archiveLayout.backupsPath}.`
+          : `Snapshot #${snap.shortHash} saved to Version History!`,
+        type: 'success'
+      });
       refreshState();
       setTimeout(() => setStatusMessage(null), 3500);
     } catch (e) {
@@ -201,35 +225,6 @@ const DataBackup: React.FC = () => {
     link.download = `toiminimi_snapshot_${snap.shortHash}_${snap.createdAt.split('T')[0]}.json`;
     link.click();
     URL.revokeObjectURL(url);
-  };
-
-  const handleConnectFolder = async () => {
-    setIsConnectingFolder(true);
-    const res = await receiptFileService.linkReceiptDirectory();
-    setIsConnectingFolder(false);
-    if (res.success && res.dirName) {
-      setLinkedFolder(res.dirName);
-      refreshState();
-      setStatusMessage({ text: `Connected local receipts folder "${res.dirName}" successfully!`, type: 'success' });
-      setTimeout(() => setStatusMessage(null), 3500);
-    } else if (res.error && res.error !== 'USER_CANCELLED') {
-      if (res.error === 'NOT_SUPPORTED') {
-        setStatusMessage({ text: 'Your browser does not support folder access. Use file paths and "Copy Path" instead.', type: 'error' });
-      } else {
-        setStatusMessage({ text: 'Could not connect folder: ' + res.error, type: 'error' });
-      }
-      setTimeout(() => setStatusMessage(null), 4000);
-    }
-  };
-
-  const handleDisconnectFolder = async () => {
-    if (confirm('Disconnect the linked receipts folder? (Your files remain completely untouched on your PC).')) {
-      await receiptFileService.unlinkReceiptDirectory();
-      setLinkedFolder(null);
-      refreshState();
-      setStatusMessage({ text: 'Folder disconnected.', type: 'success' });
-      setTimeout(() => setStatusMessage(null), 3000);
-    }
   };
 
   const handlePurgeTombstones = () => {
@@ -530,69 +525,14 @@ const DataBackup: React.FC = () => {
         )}
       </div>
 
-      {/* 3. Zero-Storage Local Receipts Folder Connector */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center space-x-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#EDF4FC] text-[#003580] flex items-center justify-center shrink-0">
-              <FolderOpen size={18} />
-            </div>
-            <div className="min-w-0">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#003580] block">
-                Zero-Quota Receipt Storage
-              </span>
-              <h3 className="text-base font-bold text-slate-900 tracking-tight truncate">
-                Local Receipts Folder
-              </h3>
-            </div>
-          </div>
-
-          <div className="flex items-center space-x-2">
-            {linkedFolder ? (
-              <div className="flex items-center space-x-2">
-                <button
-                  onClick={handleConnectFolder}
-                  disabled={isConnectingFolder}
-                  className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition min-h-[36px]"
-                >
-                  Change Folder
-                </button>
-                <button
-                  onClick={handleDisconnectFolder}
-                  className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold rounded-xl transition min-h-[36px]"
-                >
-                  Disconnect
-                </button>
-              </div>
-            ) : (
-              <button
-                onClick={handleConnectFolder}
-                disabled={isConnectingFolder}
-                className="px-4 py-2 bg-[#003580] hover:bg-[#002868] text-white text-xs font-semibold rounded-xl shadow-xs transition flex items-center space-x-1.5 min-h-[40px]"
-              >
-                <Folder size={15} />
-                <span>Connect Receipts Folder</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5 text-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-slate-600 font-medium">Connected Folder Status:</span>
-            {linkedFolder ? (
-              <span className="font-mono font-bold text-[#003580] bg-blue-100/70 px-2.5 py-0.5 rounded-md">
-                📁 {linkedFolder}
-              </span>
-            ) : (
-              <span className="text-slate-400 font-medium italic">No folder connected</span>
-            )}
-          </div>
-          <p className="text-[11px] text-slate-500 leading-relaxed pt-1">
-            Connect any local or OS-synced archive folder (such as <code>Documents/MyBookkeeping</code>). Snapshot backups are saved to <code>&lt;Year&gt;/05_Backups/</code> (or the folder root for flat folders). When opening attached files, <strong>Open Receipt</strong> searches <code>&lt;Year&gt;/02_Expenses_Receipts/</code>, <code>&lt;Year&gt;/01_Invoices/</code>, <code>00_Admin/</code>, and the folder root. Place invoice PDFs and receipt files in those subfolders manually.
-          </p>
-        </div>
-      </div>
+      {/* 3. Unified Shared Archive Folder Connector */}
+      <ArchiveFolderBadge
+        variant="full"
+        onStatusFeedback={(text, type) => {
+          setStatusMessage({ text, type });
+          setTimeout(() => setStatusMessage(null), 4500);
+        }}
+      />
 
       {/* 4. Export & Import JSON Backup */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
@@ -602,18 +542,37 @@ const DataBackup: React.FC = () => {
             <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#003580] flex items-center justify-center">
               <Download size={20} />
             </div>
-            <h4 className="font-bold text-slate-900 text-sm">Download Backup (.json)</h4>
+            <h4 className="font-bold text-slate-900 text-sm">
+              {archiveStatus.state === 'connected' ? 'Save or Download Backup (.json)' : 'Download Backup (.json)'}
+            </h4>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Export an unencrypted local JSON archive (<code>toiminimi-backup_YYYY-MM-DD.json</code>) containing all invoices, receipts, tax settings, and mileage records. Store it in a private folder or personal Drive.
+              Unencrypted local JSON archive (<code>toiminimi-backup_YYYY-MM-DD.json</code>) containing all invoices, receipts, tax settings, and mileage records. Store it in a private folder.
             </p>
           </div>
-          <button 
-            onClick={handleExport}
-            className="w-full py-2.5 bg-[#003580] hover:bg-[#002868] active:scale-[0.98] text-white rounded-xl text-xs font-semibold shadow-xs transition min-h-[44px] flex items-center justify-center space-x-1.5"
-          >
-            <Download size={15} />
-            <span>Download Backup (.json)</span>
-          </button>
+          <div className="space-y-2">
+            {archiveStatus.state === 'connected' && (
+              <button
+                type="button"
+                onClick={handleSaveBackupToArchive}
+                className="w-full py-2.5 bg-[#003580] hover:bg-[#002868] active:scale-[0.98] text-white rounded-xl text-xs font-semibold shadow-xs transition min-h-[44px] flex items-center justify-center space-x-1.5"
+              >
+                <FolderOpen size={15} />
+                <span>Save to {archiveLayout.backupsPath}</span>
+              </button>
+            )}
+            <button 
+              type="button"
+              onClick={handleExport}
+              className={`w-full py-2.5 active:scale-[0.98] rounded-xl text-xs font-semibold transition min-h-[44px] flex items-center justify-center space-x-1.5 ${
+                archiveStatus.state === 'connected'
+                  ? 'bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 shadow-2xs'
+                  : 'bg-[#003580] hover:bg-[#002868] text-white shadow-xs'
+              }`}
+            >
+              <Download size={15} />
+              <span>{archiveStatus.state === 'connected' ? 'Download Copy (.json)' : 'Download Backup (.json)'}</span>
+            </button>
+          </div>
         </div>
 
         {/* Restore Card */}

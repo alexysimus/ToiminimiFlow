@@ -53,6 +53,18 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isCalendarDownloaded, setIsCalendarDownloaded] = useState(false);
   const [isDeadlineBannerDismissed, setIsDeadlineBannerDismissed] = useState(false);
+  const [pdfToast, setPdfToast] = useState<{ text: string; savedToArchive: boolean } | null>(null);
+
+  const handleInvoicePdf = async (inv: Invoice) => {
+    const res = await generateInvoicePDF(inv);
+    setPdfToast({
+      text: res.savedToArchive
+        ? `Saved PDF to ${res.relativePath || res.fileName}`
+        : `Downloaded ${res.fileName}`,
+      savedToArchive: res.savedToArchive,
+    });
+    setTimeout(() => setPdfToast(null), 4000);
+  };
   const [copiedReceiptPath, setCopiedReceiptPath] = useState(false);
   const [receiptFeedback, setReceiptFeedback] = useState<string | null>(null);
   const [activeCardIndex, setActiveCardIndex] = useState(0);
@@ -195,6 +207,28 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
 
   return (
     <div className="space-y-4 md:space-y-6 animate-fadeIn max-w-6xl mx-auto">
+      {pdfToast && (
+        <div
+          className={`p-3 rounded-xl border text-xs font-semibold flex items-center justify-between gap-2 shadow-xs ${
+            pdfToast.savedToArchive
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-blue-50 border-blue-200 text-[#003580]'
+          }`}
+        >
+          <span className="flex items-center gap-2 min-w-0 truncate">
+            <CheckCircle2 size={15} className="shrink-0" />
+            <span className="truncate">{pdfToast.text}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setPdfToast(null)}
+            className="p-1 opacity-60 hover:opacity-100 shrink-0"
+            aria-label="Dismiss notification"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
       {/* 1. TOP ACTION STRIP (Apple HIG Inset Hero Card) */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-4 md:p-5 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <div className="flex items-center space-x-3 min-w-0">
@@ -803,9 +837,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                         </td>
                         <td className="py-3.5 px-4 text-right space-x-1" onClick={(e) => e.stopPropagation()}>
                           <button
-                            onClick={() => generateInvoicePDF(inv)}
+                            onClick={() => handleInvoicePdf(inv)}
                             className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition min-h-[32px] min-w-[32px] inline-flex items-center justify-center"
-                            title="Download PDF"
+                            title="Save / Download PDF"
                           >
                             <Download size={15} />
                           </button>
@@ -1021,7 +1055,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
 
                     <div className="flex items-center justify-end space-x-2 pt-2 border-t border-slate-100" onClick={(e) => e.stopPropagation()}>
                       <button
-                        onClick={() => generateInvoicePDF(inv)}
+                        onClick={() => handleInvoicePdf(inv)}
                         className="px-3 py-2 text-slate-700 bg-slate-100 hover:bg-slate-200 active:scale-[0.98] rounded-xl text-xs font-semibold flex items-center space-x-1.5 min-h-[44px]"
                       >
                         <Download size={15} />
@@ -1257,11 +1291,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                   {/* Actions */}
                   <div className="flex items-center space-x-2 pt-2">
                     <button
-                      onClick={() => generateInvoicePDF(inv)}
+                      onClick={() => handleInvoicePdf(inv)}
                       className="flex-1 py-2.5 bg-[#003580] hover:bg-[#002868] text-white rounded-xl font-semibold flex items-center justify-center space-x-1.5 min-h-[44px]"
                     >
                       <Download size={15} />
-                      <span>Download PDF</span>
+                      <span>Save / Download PDF</span>
                     </button>
                     <button
                       onClick={() => handleEdit(inv.id, 'invoice')}

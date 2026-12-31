@@ -14,6 +14,22 @@ import {
 } from './formatUtils';
 import { calculateInvoiceItemTotals, calculateInvoiceTotals } from './invoiceCalculations';
 import { getPaymentCodeSummary } from './paymentCodeService';
+import { receiptFileService, inferYearFromFileName } from './receiptFileService';
+
+export interface InvoicePdfOptions {
+  /** Force normal browser download even when saved to Archive Folder */
+  alwaysDownload?: boolean;
+  /** Skip Archive Folder write and trigger browser download only */
+  skipArchive?: boolean;
+}
+
+export interface InvoicePdfResult {
+  fileName: string;
+  savedToArchive: boolean;
+  relativePath?: string;
+  downloaded: boolean;
+  error?: string;
+}
 
 /**
  * Draw crisp vector EPC069-12 QR code directly with PDF rectangles (infinite print sharpness).
@@ -104,7 +120,10 @@ const drawVectorCode128C = (
   }
 };
 
-export const generateInvoicePDF = (invoice: Invoice) => {
+export const generateInvoicePDF = async (
+  invoice: Invoice,
+  options?: InvoicePdfOptions
+): Promise<InvoicePdfResult> => {
   const doc = new jsPDF();
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -401,6 +420,45 @@ export const generateInvoicePDF = (invoice: Invoice) => {
   doc.setTextColor(100, 116, 139);
   doc.text('Kiitos yhteistyöstä! / Thank you for your business!', margin, pageHeight - 8);
 
-  // Save / Download using standard ISO filename: INV-YYYY-NNN_Client_YYYY-MM-DD.pdf
-  doc.save(buildInvoicePdfFileName(invoice));
+  // Save to Archive Folder (<Year>/01_Invoices/) when actively connected this session;
+  // otherwise fall back to normal browser download (zero surprise permission prompts).
+  const fileName = buildInvoicePdfFileName(invoice);
+  const invoiceYear = inferYearFromFileName(
+    invoice.invoiceDate || fileName,
+    new Date().getFullYear()
+  );
+
+  if (!options?.skipArchive && receiptFileService.isFileSystemAccessSupported()) {
+    const activeHandle = await receiptFileService.queryReceiptDirectoryHandle('readwrite');
+    if (activeHandle) {
+      const pdfBlob = doc.output('blob');
+      const writeRes = await receiptFileService.writePdfToInvoicesFolder(invoiceYear, fileName, pdfBlob);
+      if (writeRes.success) {
+        if (options?.alwaysDownload) {
+          doc.save(fileName);
+        }
+        return {
+          fileName: writeRes.fileName || fileName,
+          savedToArchive: true,
+          relativePath: writeRes.relativePath,
+          downloaded: Boolean(options?.alwaysDownload),
+        };
+      }
+      // Fallback to browser download if folder write fails
+      doc.save(fileName);
+      return {
+        fileName,
+        savedToArchive: false,
+        downloaded: true,
+        error: writeRes.error,
+      };
+    }
+  }
+
+  doc.save(fileName);
+  return {
+    fileName,
+    savedToArchive: false,
+    downloaded: true,
+  };
 };

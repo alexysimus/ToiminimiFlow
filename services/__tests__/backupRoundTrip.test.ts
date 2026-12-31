@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { storageService, normalizeHomeOfficeMap } from '../storageService';
 import {
   buildDatedBackupFileName,
+  buildExpenseReceiptFileName,
+  describeArchiveLayout,
   inferYearFromFileName,
   pickLatestBackupFileName,
   receiptFileService,
@@ -287,5 +289,46 @@ describe('receiptFileService archive helpers', () => {
     expect(receiptFileService.sanitizeReceiptReference('https://example.fi/receipt.pdf')).toBe(
       'https://example.fi/receipt.pdf'
     );
+  });
+
+  it('builds canonical ISO expense receipt filenames with safe ASCII segments', () => {
+    expect(
+      buildExpenseReceiptFileName({
+        date: '2027-01-14',
+        description: 'Sähkö & Verkko Oy',
+        amount: 49.9,
+        category: 'Software (Ohjelmistot)',
+        originalFileName: 'invoice_scan.JPG',
+      })
+    ).toBe('2027-01-14_Sahko-Verkko-Oy_49-90EUR_Software.jpg');
+
+    expect(
+      buildExpenseReceiptFileName({
+        date: '2027-02-01',
+        description: '',
+        amount: 0,
+        originalFileName: 'receipt',
+      })
+    ).toBe('2027-02-01_Receipt_0-00EUR.pdf');
+  });
+
+  it('describes routing paths and year-folder creation rules per archive layout', () => {
+    const rootInfo = describeArchiveLayout('archive_root', 2027);
+    expect(rootInfo.invoicesPath).toBe('2027/01_Invoices/');
+    expect(rootInfo.receiptsPath).toBe('2027/02_Expenses_Receipts/');
+    expect(rootInfo.backupsPath).toBe('2027/05_Backups/');
+    expect(rootInfo.canCreateYearFolders).toBe(true);
+
+    const yearInfo = describeArchiveLayout('year_dir', 2027);
+    expect(yearInfo.invoicesPath).toBe('01_Invoices/');
+    expect(yearInfo.canCreateYearFolders).toBe(true);
+
+    const bucketInfo = describeArchiveLayout('backups_dir', 2027);
+    expect(bucketInfo.backupsPath).toBe('(root)');
+    expect(bucketInfo.canCreateYearFolders).toBe(false);
+
+    const flatInfo = describeArchiveLayout('flat', 2027);
+    expect(flatInfo.invoicesPath).toBe('(root)');
+    expect(flatInfo.canCreateYearFolders).toBe(true);
   });
 });

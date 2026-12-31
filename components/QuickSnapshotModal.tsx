@@ -4,8 +4,8 @@ import {
 } from 'lucide-react';
 import { BottomSheet } from './ui/BottomSheet';
 import { snapshotService } from '../services/snapshotService';
-import { receiptFileService } from '../services/receiptFileService';
 import { formatFinnishCurrency } from '../services/formatUtils';
+import { useArchiveFolder } from '../hooks/useArchiveFolder';
 import { SnapshotDiffSummary, LedgerSnapshot } from '../types';
 
 interface QuickSnapshotModalProps {
@@ -29,7 +29,8 @@ export const QuickSnapshotModal: React.FC<QuickSnapshotModalProps> = ({
   const [note, setNote] = useState('');
   const [isPinned, setIsPinned] = useState(false);
   const [syncToFolder, setSyncToFolder] = useState(true);
-  const [linkedFolder, setLinkedFolder] = useState<string | null>(null);
+  const { status: archiveStatus, layoutInfo: archiveLayout } = useArchiveFolder();
+  const linkedFolder = archiveStatus.state === 'connected' ? archiveStatus.dirName : null;
   
   const [diff, setDiff] = useState<SnapshotDiffSummary | null>(null);
   const [latestSnapshot, setLatestSnapshot] = useState<LedgerSnapshot | null>(null);
@@ -48,15 +49,13 @@ export const QuickSnapshotModal: React.FC<QuickSnapshotModalProps> = ({
     setSavedHash(null);
     setNote('');
     try {
-      const [workingDiff, latest, folderName] = await Promise.all([
+      const [workingDiff, latest] = await Promise.all([
         snapshotService.computeWorkingDiff(),
         snapshotService.getLatestSnapshot(),
-        receiptFileService.getReceiptDirectoryName()
       ]);
       setDiff(workingDiff);
       setLatestSnapshot(latest);
-      setLinkedFolder(folderName);
-      setSyncToFolder(Boolean(folderName));
+      setSyncToFolder(archiveStatus.state === 'connected');
     } catch (err) {
       console.warn('Failed to load snapshot diff:', err);
     } finally {
@@ -234,7 +233,7 @@ export const QuickSnapshotModal: React.FC<QuickSnapshotModalProps> = ({
 
             {/* Options */}
             <div className="pt-2 space-y-2 border-t border-slate-100">
-              {linkedFolder && (
+              {linkedFolder ? (
                 <label className="flex items-center space-x-2.5 cursor-pointer">
                   <input
                     type="checkbox"
@@ -243,10 +242,14 @@ export const QuickSnapshotModal: React.FC<QuickSnapshotModalProps> = ({
                     className="rounded text-[#003580] focus:ring-[#003580] h-4 w-4"
                   />
                   <span className="text-slate-700">
-                    Write backup copy to folder (<span className="font-mono text-[#003580]">{linkedFolder}</span>)
+                    Write backup copy to <code className="font-mono text-[#003580]">{archiveLayout.backupsPath}</code> in {linkedFolder}
                   </span>
                 </label>
-              )}
+              ) : archiveStatus.state === 'needs_permission' ? (
+                <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                  Reconnect Archive Folder ({archiveStatus.dirName}) in the Backup tab to also write a copy to disk.
+                </p>
+              ) : null}
 
               <label className="flex items-center space-x-2.5 cursor-pointer">
                 <input

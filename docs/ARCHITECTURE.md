@@ -228,11 +228,16 @@ To support multi-device JSON backups and linked OS-synced folders (for example a
 
 ### 2. High-Performance Local Folder Integration
 - Supported Chromium browsers (Chrome, Edge, Opera, Brave) leverage the **File System Access API** (`window.showDirectoryPicker()`):
-  1. The user connects their local receipts folder once (e.g. `Documents/Receipts` or iCloud synced folder).
-  2. The secure `FileSystemDirectoryHandle` is stored in IndexedDB (`toiminimi_fs_db`).
-  3. Clicking **"Open Receipt"** searches `<Year>/02_Expenses_Receipts/`, `<Year>/01_Invoices/`, `00_Admin/`, single-year subfolders, and the linked root directory, generates an ephemeral `URL.createObjectURL(file)` in memory, and opens the PDF or image in a dedicated browser tab.
-  4. Snapshot backups auto-save into `<Year>/05_Backups/` (or the linked folder root for flat folders). Outgoing invoice PDFs and incoming receipt files are placed into `<Year>/01_Invoices/` and `<Year>/02_Expenses_Receipts/` manually.
-  5. Ephemeral URLs are automatically revoked when the window unloads, preventing memory leakage.
+  1. The user connects one shared **Archive Folder** (managed via `useArchiveFolder()` and `<ArchiveFolderBadge />` across Backup, Expense, and Invoice tabs). The secure `FileSystemDirectoryHandle` is stored in IndexedDB (`toiminimi_fs_db`).
+  2. Status checks use `queryPermission({ mode: 'readwrite' })` silently (no surprise prompts) and show exact session state (`Connected`, `Needs 1-Click Reconnect` after browser restart, or `Not Connected`).
+  3. **Layout detection & setup**: Automatically detects `archive_root`, `year_dir`, single bucket, or `flat` layout and offers a 1-click **Create `<Year>` Folders** helper (`00_Admin/`, `<Year>/01_Invoices..05_Backups/`).
+  4. **Automated subfolder routing**:
+     - Outgoing invoice PDFs save directly to `<Year>/01_Invoices/` when connected (falling back to normal browser download if disconnected or needing reconnect).
+     - Expense receipts offer 1-click local copy + ISO auto-rename (`YYYY-MM-DD_Vendor_XX-XXEUR_Category.<ext>`) into `<Year>/02_Expenses_Receipts/`, leaving the original file untouched.
+     - Clicking **"Open Receipt"** searches `<Year>/02_Expenses_Receipts/`, `<Year>/01_Invoices/`, `00_Admin/`, single-year subfolders, and the linked root directory, generates an ephemeral `URL.createObjectURL(file)` in memory, and opens the PDF or image in a dedicated browser tab.
+     - Snapshot & Backup saves write `toiminimi-backup_YYYY-MM-DD.json` + `toiminimi_latest_backup.json` into `<Year>/05_Backups/`.
+  5. **Recommended cloud-sync workflow**: Without adding any backend or OAuth, users can connect a local folder synced by their OS client (Google Drive for Desktop, OneDrive, iCloud Drive, or Dropbox) so every archived PDF, receipt, and JSON backup syncs privately in the background.
+  6. Ephemeral URLs are automatically revoked when the window unloads, preventing memory leakage.
 - For browsers without File System Access API support (Firefox, Safari iOS), the app provides a **1-click "Copy Path"** action with clear toast feedback, allowing instant lookup via OS File Explorer / Finder / Spotlight.
 
 ### 3. Sync-Ready Metadata & Tombstones (Schema v2)
@@ -260,6 +265,6 @@ To allow sole traders to inspect past states, compare modifications, and recover
 - **Deterministic Diff Engine**: Computes exact entity-level differences (`+ added`, `~ modified`, `- deleted`) and financial KPI deltas between any two snapshots or between the working ledger and the latest snapshot (`HEAD`).
 - **Milestone Pinning (`isPinned`)**: Users can pin milestones (e.g., "VAT Return Filed Q3", "Annual Books Closed 2026") to protect critical historical checkpoints from automated pruning.
 - **Auto-Safety Snapshot Guardrail**: Before any `restoreSnapshot()`, `smartMergeLedgerData()`, or raw file overwrite, an automatic safety snapshot (`tag: 'auto_safety'`) is generated synchronously. If a user accidentally restores an old snapshot, their current working state is instantly recoverable from the timeline.
-- **Folder Sync Automation**: When a local archive directory is connected via File System Access API, snapshots automatically write `toiminimi-backup_YYYY-MM-DD.json` and `toiminimi_latest_backup.json` into `<Year>/05_Backups/` (falling back to the linked folder root for flat folders), enabling cross-computer transfers via your own synced folder.
+- **Archive Folder & Session Auto-Backup**: When a local Archive Folder is connected with active `readwrite` permission, snapshots and manual archive saves write `toiminimi-backup_YYYY-MM-DD.json` and `toiminimi_latest_backup.json` into `<Year>/05_Backups/` (falling back to the linked folder root for flat folders). An optional debounced session auto-backup (8 s after edits stop) updates `toiminimi_latest_backup.json` silently via `queryPermission()` without triggering permission dialogs or resetting the Snapshot dirty counter.
 
 

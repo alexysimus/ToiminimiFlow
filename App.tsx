@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { 
   LayoutDashboard, FileText, Receipt, ShieldCheck, 
   Car, Users, Building2, ChevronLeft, ChevronRight, 
@@ -20,6 +20,8 @@ import { BottomSheet } from './components/ui/BottomSheet';
 import { Tab, SyncMetadata } from './types';
 import { VERO_LINKS } from './services/veroTaxEngine';
 import { storageService } from './services/storageService';
+import { receiptFileService } from './services/receiptFileService';
+import { useArchiveFolder } from './hooks/useArchiveFolder';
 
 const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<Tab>(Tab.DASHBOARD);
@@ -29,6 +31,9 @@ const App: React.FC = () => {
   const [isMoreSheetOpen, setIsMoreSheetOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [syncMeta, setSyncMeta] = useState<SyncMetadata>(() => storageService.getSyncMetadata());
+  const { status: archiveStatus } = useArchiveFolder();
+  const lastAutoBackedAtRef = useRef<string | null>(null);
+  const [autoBackupFlash, setAutoBackupFlash] = useState<string | null>(null);
 
   // Listen to synchronous storage event bus for real-time header reactivity (0ms latency)
   useEffect(() => {
@@ -42,6 +47,33 @@ const App: React.FC = () => {
     window.addEventListener('toiminimi-storage-updated', handleStorageUpdated);
     return () => window.removeEventListener('toiminimi-storage-updated', handleStorageUpdated);
   }, []);
+
+  // Silent session auto-backup: 8 s after edits stop, update toiminimi_latest_backup.json
+  // ONLY when readwrite permission is already granted this session (never shows prompts,
+  // never resets dirtyCount for intentional Save Snapshot commits).
+  useEffect(() => {
+    if (
+      archiveStatus.state !== 'connected' ||
+      !archiveStatus.autoBackupEnabled ||
+      syncMeta.dirtyCount <= 0 ||
+      syncMeta.lastModifiedAt === lastAutoBackedAtRef.current
+    ) {
+      return;
+    }
+
+    const modifiedStamp = syncMeta.lastModifiedAt;
+    const timer = window.setTimeout(async () => {
+      const rawState = storageService.getRawLedgerState();
+      const year = rawState.taxSettings?.financialYear || new Date().getFullYear();
+      const res = await receiptFileService.writeLatestAutoBackup(year, JSON.stringify(rawState, null, 2));
+      if (res.success) {
+        lastAutoBackedAtRef.current = modifiedStamp;
+        setAutoBackupFlash(res.relativePath || res.fileName || 'toiminimi_latest_backup.json');
+      }
+    }, 8000);
+
+    return () => window.clearTimeout(timer);
+  }, [archiveStatus.state, archiveStatus.autoBackupEnabled, syncMeta.dirtyCount, syncMeta.lastModifiedAt]);
 
   const handleTabSelect = (tab: Tab) => {
     setActiveTab(tab);
@@ -260,13 +292,27 @@ const App: React.FC = () => {
               </button>
             )}
 
-            {/* Local-only mode indicator */}
+            {/* Local-only mode + live Archive Folder indicator */}
             <div 
               className="hidden lg:flex items-center text-slate-400 pl-2 border-l border-slate-200 text-xs" 
-              title="Local-only mode: data stays on this device"
+              title={
+                archiveStatus.state === 'connected'
+                  ? `Local-only mode · Archive Folder "${archiveStatus.dirName}" connected${autoBackupFlash ? ` · Last auto-backup: ${autoBackupFlash}` : ''}`
+                  : archiveStatus.state === 'needs_permission'
+                    ? `Local-only mode · Archive Folder "${archiveStatus.dirName}" needs 1-click reconnect in Backup tab`
+                    : 'Local-only mode: data stays on this device'
+              }
             >
-              <span className="w-2 h-2 rounded-full bg-slate-300 mr-1.5"></span>
-              <span className="font-medium text-[11px] text-slate-500">Local</span>
+              <span className={`w-2 h-2 rounded-full mr-1.5 ${
+                archiveStatus.state === 'connected'
+                  ? 'bg-emerald-500'
+                  : archiveStatus.state === 'needs_permission'
+                    ? 'bg-amber-500'
+                    : 'bg-slate-300'
+              }`}></span>
+              <span className="font-medium text-[11px] text-slate-500">
+                {archiveStatus.state === 'connected' ? 'Local · Archive' : 'Local'}
+              </span>
             </div>
           </div>
         </header>

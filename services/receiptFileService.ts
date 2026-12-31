@@ -1,23 +1,107 @@
 /**
  * receiptFileService.ts
  * 
- * Zero-Storage Local & Cloud Receipt Reference Manager for Finnish Sole Traders.
+ * Zero-Storage Local Archive Folder Manager for Finnish Sole Traders.
  * 
  * Philosophy:
  * 1. Privacy-First & 0MB Storage: Never upload or store base64 binary images in localStorage.
- * 2. File System Access API: Connect to local receipt folders (e.g. Documents/Receipts)
- *    and open files in 1-click via ephemeral Blob URLs without transmitting files anywhere.
- * 3. Safe Universal Opener: Safely validates cloud links (Google Drive, iCloud, OneDrive)
- *    and provides quick-copy fallbacks for traditional file paths on unsupported browsers.
+ * 2. One Unified Archive Folder: Stores a single FileSystemDirectoryHandle in IndexedDB
+ *    shared across Invoices, Expenses, and Backup tabs.
+ * 3. Transparent Permission State: Checks queryPermission() silently (no surprise prompts)
+ *    and exposes true session state (connected / needs_permission / disconnected / unsupported).
+ * 4. Safe Universal Opener: Safely validates cloud links and provides quick-copy fallbacks
+ *    on browsers without File System Access API support.
  */
 
 import { storageService } from './storageService';
+import { sanitizeFileNameSegment } from './formatUtils';
 
 const DB_NAME = 'toiminimi_fs_db';
 const DB_VERSION = 1;
 const STORE_NAME = 'handles';
 const DIR_HANDLE_KEY = 'receipts_dir_handle';
 const DIR_NAME_KEY = 'receipts_dir_name';
+const AUTO_BACKUP_PREF_KEY = 'toiminimi_auto_backup_enabled';
+
+export const ARCHIVE_UPDATED_EVENT = 'toiminimi-archive-updated';
+
+export const ARCHIVE_YEAR_SUBFOLDERS = [
+  '01_Invoices',
+  '02_Expenses_Receipts',
+  '03_Bank_Settlements',
+  '04_Tax_OmaVero',
+  '05_Backups',
+] as const;
+
+export type ArchiveLayout =
+  | 'archive_root'
+  | 'year_dir'
+  | 'backups_dir'
+  | 'invoices_dir'
+  | 'receipts_dir'
+  | 'flat';
+
+export type ArchivePermissionState =
+  | 'unsupported'
+  | 'disconnected'
+  | 'needs_permission'
+  | 'connected';
+
+export interface ArchiveFolderStatus {
+  supported: boolean;
+  state: ArchivePermissionState;
+  dirName: string | null;
+  layout: ArchiveLayout | null;
+  autoBackupEnabled: boolean;
+}
+
+export interface ArchiveLayoutInfo {
+  label: string;
+  shortLabel: string;
+  description: string;
+  invoicesPath: string;
+  receiptsPath: string;
+  backupsPath: string;
+  canCreateYearFolders: boolean;
+}
+
+export interface ReceiptOpenResult {
+  success: boolean;
+  type: 'url' | 'file' | 'path';
+  message?: string;
+  error?: string;
+}
+
+export interface FolderWriteResult {
+  success: boolean;
+  fileName?: string;
+  relativePath?: string;
+  error?: string;
+}
+
+export interface FolderReadResult {
+  success: boolean;
+  content?: string;
+  fileName?: string;
+  relativePath?: string;
+  error?: string;
+}
+
+export interface CreateYearStructureResult {
+  success: boolean;
+  created: string[];
+  layout?: ArchiveLayout;
+  error?: string;
+}
+
+const DATED_BACKUP_REGEX = /^toiminimi-backup_(\d{4}-\d{2}-\d{2})\.json$/;
+const LATEST_BACKUP_FILE = 'toiminimi_latest_backup.json';
+
+const notifyArchiveUpdated = (): void => {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(ARCHIVE_UPDATED_EVENT));
+  }
+};
 
 // Helper: Open IndexedDB for storing DirectoryHandle
 const openFSDB = (): Promise<IDBDatabase> => {
@@ -77,33 +161,6 @@ const idbDelete = async (key: string): Promise<void> => {
   });
 };
 
-export interface ReceiptOpenResult {
-  success: boolean;
-  type: 'url' | 'file' | 'path';
-  message?: string;
-  error?: string;
-}
-
-export interface FolderWriteResult {
-  success: boolean;
-  fileName?: string;
-  relativePath?: string;
-  error?: string;
-}
-
-export interface FolderReadResult {
-  success: boolean;
-  content?: string;
-  fileName?: string;
-  relativePath?: string;
-  error?: string;
-}
-
-type LinkedLayout = 'archive_root' | 'year_dir' | 'backups_dir' | 'invoices_dir' | 'receipts_dir' | 'flat';
-
-const DATED_BACKUP_REGEX = /^toiminimi-backup_(\d{4}-\d{2}-\d{2})\.json$/;
-const LATEST_BACKUP_FILE = 'toiminimi_latest_backup.json';
-
 /**
  * Pure helper: extract a 4-digit tax year (2000-2099) from standardized filenames
  * such as "INV-2027-001_Client_2027-01-15.pdf" or "2026-12-31_Vendor_50-00EUR.pdf".
@@ -141,6 +198,122 @@ export const buildDatedBackupFileName = (dateIso?: string): string => {
   return `toiminimi-backup_${safeDate}.json`;
 };
 
+/**
+ * Pure helper: format canonical expense receipt filename:
+ * `YYYY-MM-DD_Vendor_XX-XXEUR_Category.<ext>`
+ */
+export const buildExpenseReceiptFileName = (params: {
+  date?: string;
+  description?: string;
+  amount?: number;
+  category?: string;
+  originalFileName?: string;
+}): string => {
+  const datePart = (params.date || new Date().toISOString()).split('T')[0];
+  const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(datePart)
+    ? datePart
+    : new Date().toISOString().split('T')[0];
+
+  const rawVendor = (params.description || '').trim() || 'Receipt';
+  const safeVendor = sanitizeFileNameSegment(rawVendor, 32);
+
+  const numericAmount = typeof params.amount === 'number' && !isNaN(params.amount) && params.amount > 0
+    ? params.amount
+    : 0;
+  const amountSegment = `${numericAmount.toFixed(2).replace('.', '-')}EUR`;
+
+  const rawCat = (params.category || '').split('(')[0].trim();
+  const safeCat = rawCat ? sanitizeFileNameSegment(rawCat, 20) : '';
+
+  const extMatch = (params.originalFileName || '').trim().match(/\.([A-Za-z0-9]{2,5})$/);
+  const ext = extMatch ? extMatch[1].toLowerCase() : 'pdf';
+
+  return safeCat
+    ? `${safeDate}_${safeVendor}_${amountSegment}_${safeCat}.${ext}`
+    : `${safeDate}_${safeVendor}_${amountSegment}.${ext}`;
+};
+
+/**
+ * Pure helper: human-readable routing paths and cues for any detected folder layout.
+ */
+export const describeArchiveLayout = (
+  layout: ArchiveLayout | null,
+  year: number
+): ArchiveLayoutInfo => {
+  switch (layout) {
+    case 'archive_root':
+      return {
+        label: 'Structured Archive Root',
+        shortLabel: 'Archive Root',
+        description: `Automatically routes files into ${year}/ subfolders.`,
+        invoicesPath: `${year}/01_Invoices/`,
+        receiptsPath: `${year}/02_Expenses_Receipts/`,
+        backupsPath: `${year}/05_Backups/`,
+        canCreateYearFolders: true,
+      };
+    case 'year_dir':
+      return {
+        label: 'Single-Year Folder',
+        shortLabel: 'Year Folder',
+        description: 'Routes files into bucket subfolders inside this year folder.',
+        invoicesPath: '01_Invoices/',
+        receiptsPath: '02_Expenses_Receipts/',
+        backupsPath: '05_Backups/',
+        canCreateYearFolders: true,
+      };
+    case 'backups_dir':
+      return {
+        label: 'Backups Subfolder Only',
+        shortLabel: '05_Backups',
+        description: 'Linked directly to 05_Backups/. Pick the parent archive folder to organize invoices and receipts too.',
+        invoicesPath: '(root)',
+        receiptsPath: '(root)',
+        backupsPath: '(root)',
+        canCreateYearFolders: false,
+      };
+    case 'invoices_dir':
+      return {
+        label: 'Invoices Subfolder Only',
+        shortLabel: '01_Invoices',
+        description: 'Linked directly to 01_Invoices/. Pick the parent archive folder to organize receipts and backups too.',
+        invoicesPath: '(root)',
+        receiptsPath: '(root)',
+        backupsPath: '(root)',
+        canCreateYearFolders: false,
+      };
+    case 'receipts_dir':
+      return {
+        label: 'Receipts Subfolder Only',
+        shortLabel: '02_Expenses_Receipts',
+        description: 'Linked directly to 02_Expenses_Receipts/. Pick the parent archive folder to organize invoices and backups too.',
+        invoicesPath: '(root)',
+        receiptsPath: '(root)',
+        backupsPath: '(root)',
+        canCreateYearFolders: false,
+      };
+    case 'flat':
+      return {
+        label: 'Flat Folder',
+        shortLabel: 'Flat',
+        description: 'Saves all files directly in this folder, or click Create Year Folders to organize by tax year.',
+        invoicesPath: '(root)',
+        receiptsPath: '(root)',
+        backupsPath: '(root)',
+        canCreateYearFolders: true,
+      };
+    default:
+      return {
+        label: 'Not Detected',
+        shortLabel: 'Unverified',
+        description: 'Reconnect folder to inspect layout and see exact destination paths.',
+        invoicesPath: `${year}/01_Invoices/`,
+        receiptsPath: `${year}/02_Expenses_Receipts/`,
+        backupsPath: `${year}/05_Backups/`,
+        canCreateYearFolders: false,
+      };
+  }
+};
+
 const hasSubdirectory = async (dirHandle: any, name: string): Promise<boolean> => {
   try {
     await dirHandle.getDirectoryHandle(name, { create: false });
@@ -150,7 +323,7 @@ const hasSubdirectory = async (dirHandle: any, name: string): Promise<boolean> =
   }
 };
 
-const detectLinkedLayout = async (dirHandle: any, year: number): Promise<LinkedLayout> => {
+const detectLinkedLayout = async (dirHandle: any, year: number): Promise<ArchiveLayout> => {
   const name = String(dirHandle?.name || '');
   if (name === '05_Backups') return 'backups_dir';
   if (name === '01_Invoices') return 'invoices_dir';
@@ -178,7 +351,7 @@ const detectLinkedLayout = async (dirHandle: any, year: number): Promise<LinkedL
 };
 
 const resolveSubdirSegments = (
-  layout: LinkedLayout,
+  layout: ArchiveLayout,
   year: number,
   bucket: '01_Invoices' | '02_Expenses_Receipts' | '05_Backups'
 ): string[] => {
@@ -230,7 +403,7 @@ const traverseSubdirectory = async (
   return current;
 };
 
-const writeTextFile = async (dirHandle: any, fileName: string, content: string | Blob): Promise<void> => {
+const writeFileContent = async (dirHandle: any, fileName: string, content: string | Blob): Promise<void> => {
   const fileHandle = await dirHandle.getFileHandle(fileName, { create: true });
   const writable = await fileHandle.createWritable();
   await writable.write(content);
@@ -246,15 +419,36 @@ export const receiptFileService = {
   },
 
   /**
-   * Connect a local receipts directory on the user's hard drive.
+   * Read user preference for silent session auto-backup (`toiminimi_latest_backup.json`).
+   * Defaults to true when not yet explicitly disabled.
+   */
+  getAutoBackupEnabled: (): boolean => {
+    if (typeof localStorage === 'undefined') return true;
+    const raw = localStorage.getItem(AUTO_BACKUP_PREF_KEY);
+    if (raw === null) return true;
+    return raw === 'true';
+  },
+
+  /**
+   * Save user preference for silent session auto-backup and notify UI listeners.
+   */
+  setAutoBackupEnabled: (enabled: boolean): void => {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(AUTO_BACKUP_PREF_KEY, enabled ? 'true' : 'false');
+    }
+    notifyArchiveUpdated();
+  },
+
+  /**
+   * Connect a local Archive Folder on the user's device.
    * Stores the FileSystemDirectoryHandle inside IndexedDB (0 bytes in localStorage).
    */
   linkReceiptDirectory: async (): Promise<{ success: boolean; dirName?: string; error?: string }> => {
     if (!receiptFileService.isFileSystemAccessSupported()) {
-      return { 
-        success: false, 
+      return {
+        success: false,
         error: 'NOT_SUPPORTED',
-        dirName: undefined
+        dirName: undefined,
       };
     }
 
@@ -262,7 +456,7 @@ export const receiptFileService = {
       const pickerFn = (window as any).showDirectoryPicker;
       const dirHandle = await pickerFn({
         mode: 'readwrite',
-        startIn: 'documents'
+        startIn: 'documents',
       });
 
       if (!dirHandle) return { success: false };
@@ -271,8 +465,9 @@ export const receiptFileService = {
       await idbSet(DIR_NAME_KEY, dirHandle.name);
 
       storageService.updateSyncMetadata({
-        receiptDirectoryName: dirHandle.name
+        receiptDirectoryName: dirHandle.name,
       });
+      notifyArchiveUpdated();
 
       return { success: true, dirName: dirHandle.name };
     } catch (err: any) {
@@ -285,18 +480,137 @@ export const receiptFileService = {
   },
 
   /**
-   * Retrieve the linked FileSystemDirectoryHandle with permission check
+   * 1-click reconnect for a previously linked folder after browser restart.
+   * MUST be called from a user gesture (button click). Falls back to picker if no handle exists.
+   */
+  reconnectArchiveFolder: async (): Promise<{ success: boolean; dirName?: string; error?: string }> => {
+    if (!receiptFileService.isFileSystemAccessSupported()) {
+      return { success: false, error: 'NOT_SUPPORTED' };
+    }
+
+    const handle = await idbGet<any>(DIR_HANDLE_KEY);
+    if (!handle) {
+      return receiptFileService.linkReceiptDirectory();
+    }
+
+    try {
+      if (typeof handle.requestPermission === 'function') {
+        const perm = await handle.requestPermission({ mode: 'readwrite' });
+        if (perm !== 'granted') {
+          notifyArchiveUpdated();
+          return { success: false, error: 'PERMISSION_DENIED' };
+        }
+      }
+      await idbSet(DIR_NAME_KEY, handle.name);
+      storageService.updateSyncMetadata({ receiptDirectoryName: handle.name });
+      notifyArchiveUpdated();
+      return { success: true, dirName: handle.name };
+    } catch (err: any) {
+      console.warn('Failed to reconnect directory handle:', err);
+      // Fallback: let user re-pick folder if handle became invalid
+      return receiptFileService.linkReceiptDirectory();
+    }
+  },
+
+  /**
+   * Silently inspect current Archive Folder permission state & detected layout.
+   * NEVER calls requestPermission(), so safe to run on mount, focus, and timers.
+   */
+  getArchiveStatus: async (year?: number): Promise<ArchiveFolderStatus> => {
+    const supported = receiptFileService.isFileSystemAccessSupported();
+    const autoBackupEnabled = receiptFileService.getAutoBackupEnabled();
+
+    if (!supported) {
+      return {
+        supported: false,
+        state: 'unsupported',
+        dirName: null,
+        layout: null,
+        autoBackupEnabled,
+      };
+    }
+
+    try {
+      const handle = await idbGet<any>(DIR_HANDLE_KEY);
+      if (!handle) {
+        return {
+          supported: true,
+          state: 'disconnected',
+          dirName: null,
+          layout: null,
+          autoBackupEnabled,
+        };
+      }
+
+      const dirName = (await idbGet<string>(DIR_NAME_KEY)) || handle.name || null;
+      let granted = true;
+      if (typeof handle.queryPermission === 'function') {
+        const perm = await handle.queryPermission({ mode: 'readwrite' });
+        granted = perm === 'granted';
+      }
+
+      if (!granted) {
+        return {
+          supported: true,
+          state: 'needs_permission',
+          dirName,
+          layout: null,
+          autoBackupEnabled,
+        };
+      }
+
+      const targetYear = year || storageService.getTaxSettings().financialYear || new Date().getFullYear();
+      const layout = await detectLinkedLayout(handle, targetYear);
+      return {
+        supported: true,
+        state: 'connected',
+        dirName,
+        layout,
+        autoBackupEnabled,
+      };
+    } catch {
+      return {
+        supported: true,
+        state: 'disconnected',
+        dirName: null,
+        layout: null,
+        autoBackupEnabled,
+      };
+    }
+  },
+
+  /**
+   * Silent handle getter: returns handle ONLY if permission is already granted this session.
+   * Never triggers a browser permission dialog.
+   */
+  queryReceiptDirectoryHandle: async (mode: 'read' | 'readwrite' = 'readwrite'): Promise<any | null> => {
+    try {
+      const handle = await idbGet<any>(DIR_HANDLE_KEY);
+      if (!handle) return null;
+      if (typeof handle.queryPermission === 'function') {
+        const perm = await handle.queryPermission({ mode });
+        if (perm !== 'granted') return null;
+      }
+      return handle;
+    } catch {
+      return null;
+    }
+  },
+
+  /**
+   * Retrieve the linked FileSystemDirectoryHandle with permission check / prompt.
+   * Use only in direct response to a user action.
    */
   getReceiptDirectoryHandle: async (mode: 'read' | 'readwrite' = 'read'): Promise<any | null> => {
     try {
       const handle = await idbGet<any>(DIR_HANDLE_KEY);
       if (!handle) return null;
 
-      // Query permission or request permission if needed
       if (typeof handle.queryPermission === 'function') {
         let perm = await handle.queryPermission({ mode });
         if (perm === 'prompt') {
           perm = await handle.requestPermission({ mode });
+          notifyArchiveUpdated();
         }
         if (perm !== 'granted') return null;
       }
@@ -321,15 +635,63 @@ export const receiptFileService = {
   },
 
   /**
-   * Disconnect the linked local directory
+   * Disconnect the linked local Archive Folder (files on disk stay untouched).
    */
   unlinkReceiptDirectory: async (): Promise<void> => {
     try {
       await idbDelete(DIR_HANDLE_KEY);
       await idbDelete(DIR_NAME_KEY);
       storageService.updateSyncMetadata({ receiptDirectoryName: undefined });
+      notifyArchiveUpdated();
     } catch (e) {
       console.warn('Error unlinking directory:', e);
+    }
+  },
+
+  /**
+   * Create the standard Finnish bookkeeping folder structure inside the linked Archive Folder.
+   * - Archive root / flat folder: `00_Admin/` + `<year>/01_Invoices..05_Backups/`
+   * - Single year folder: `01_Invoices..05_Backups/` directly inside it
+   */
+  createYearArchiveStructure: async (year: number): Promise<CreateYearStructureResult> => {
+    try {
+      const rootHandle = await receiptFileService.getReceiptDirectoryHandle('readwrite');
+      if (!rootHandle) {
+        return { success: false, created: [], error: 'NO_DIRECTORY_OR_PERMISSION' };
+      }
+
+      const layout = await detectLinkedLayout(rootHandle, year);
+      if (layout === 'backups_dir' || layout === 'invoices_dir' || layout === 'receipts_dir') {
+        return {
+          success: false,
+          created: [],
+          layout,
+          error: 'Linked folder is a single bucket subfolder. Select the parent archive folder first.',
+        };
+      }
+
+      const created: string[] = [];
+      if (layout === 'year_dir') {
+        for (const sub of ARCHIVE_YEAR_SUBFOLDERS) {
+          await rootHandle.getDirectoryHandle(sub, { create: true });
+          created.push(`${sub}/`);
+        }
+      } else {
+        await rootHandle.getDirectoryHandle('00_Admin', { create: true });
+        created.push('00_Admin/');
+        const yearHandle = await rootHandle.getDirectoryHandle(String(year), { create: true });
+        for (const sub of ARCHIVE_YEAR_SUBFOLDERS) {
+          await yearHandle.getDirectoryHandle(sub, { create: true });
+          created.push(`${year}/${sub}/`);
+        }
+      }
+
+      const nextLayout = await detectLinkedLayout(rootHandle, year);
+      notifyArchiveUpdated();
+      return { success: true, created, layout: nextLayout };
+    } catch (err: any) {
+      console.warn('Failed to create archive folders:', err);
+      return { success: false, created: [], error: err.message || 'CREATE_FAILED' };
     }
   },
 
@@ -355,7 +717,7 @@ export const receiptFileService = {
       if (!dirHandle) {
         return { success: false, error: 'NO_DIRECTORY_OR_PERMISSION' };
       }
-      await writeTextFile(dirHandle, fileName, content);
+      await writeFileContent(dirHandle, fileName, content);
       return { success: true };
     } catch (err: any) {
       console.warn('Failed to write backup to directory:', err);
@@ -388,13 +750,39 @@ export const receiptFileService = {
       }
 
       const datedFileName = buildDatedBackupFileName(dateIso);
-      await writeTextFile(targetDir, datedFileName, content);
-      await writeTextFile(targetDir, LATEST_BACKUP_FILE, content);
+      await writeFileContent(targetDir, datedFileName, content);
+      await writeFileContent(targetDir, LATEST_BACKUP_FILE, content);
 
       const relativePath = segments.length > 0 ? `${segments.join('/')}/${datedFileName}` : datedFileName;
       return { success: true, fileName: datedFileName, relativePath };
     } catch (err: any) {
       console.warn('Failed to write backup to folder:', err);
+      return { success: false, error: err.message || 'WRITE_FAILED' };
+    }
+  },
+
+  /**
+   * Silent session auto-backup writer:
+   * Overwrites ONLY `toiminimi_latest_backup.json` when `readwrite` permission is
+   * already granted this session. Never calls requestPermission().
+   */
+  writeLatestAutoBackup: async (year: number, content: string): Promise<FolderWriteResult> => {
+    try {
+      const rootHandle = await receiptFileService.queryReceiptDirectoryHandle('readwrite');
+      if (!rootHandle) {
+        return { success: false, error: 'PERMISSION_NOT_GRANTED' };
+      }
+      const layout = await detectLinkedLayout(rootHandle, year);
+      const segments = resolveSubdirSegments(layout, year, '05_Backups');
+      const targetDir = await traverseSubdirectory(rootHandle, segments, true);
+      if (!targetDir) {
+        return { success: false, error: 'SUBDIR_CREATE_FAILED' };
+      }
+
+      await writeFileContent(targetDir, LATEST_BACKUP_FILE, content);
+      const relativePath = segments.length > 0 ? `${segments.join('/')}/${LATEST_BACKUP_FILE}` : LATEST_BACKUP_FILE;
+      return { success: true, fileName: LATEST_BACKUP_FILE, relativePath };
+    } catch (err: any) {
       return { success: false, error: err.message || 'WRITE_FAILED' };
     }
   },
@@ -414,10 +802,9 @@ export const receiptFileService = {
       const candidatePaths: string[][] = [
         [String(year), '05_Backups'],
         ['05_Backups'],
-        []
+        [],
       ];
 
-      // Deduplicate identical paths
       const seen = new Set<string>();
       for (const segments of candidatePaths) {
         const key = segments.join('/');
@@ -448,7 +835,7 @@ export const receiptFileService = {
   },
 
   /**
-   * Optional 1-click PDF archival helper: writes an invoice PDF into `<year>/01_Invoices/`
+   * Write an invoice PDF into `<year>/01_Invoices/`
    * (or directly into the linked folder if using a flat/invoices folder).
    */
   writePdfToInvoicesFolder: async (
@@ -469,11 +856,42 @@ export const receiptFileService = {
       }
 
       const safeName = receiptFileService.extractFileName(fileName);
-      await writeTextFile(targetDir, safeName, blob);
+      await writeFileContent(targetDir, safeName, blob);
       const relativePath = segments.length > 0 ? `${segments.join('/')}/${safeName}` : safeName;
       return { success: true, fileName: safeName, relativePath };
     } catch (err: any) {
       console.warn('Failed to write PDF to invoices folder:', err);
+      return { success: false, error: err.message || 'WRITE_FAILED' };
+    }
+  },
+
+  /**
+   * Copy an expense receipt file into `<year>/02_Expenses_Receipts/`
+   * (or directly into the linked folder if using a flat/receipts folder).
+   */
+  writeExpenseReceiptToFolder: async (
+    year: number,
+    fileName: string,
+    blob: Blob
+  ): Promise<FolderWriteResult> => {
+    try {
+      const rootHandle = await receiptFileService.getReceiptDirectoryHandle('readwrite');
+      if (!rootHandle) {
+        return { success: false, error: 'NO_DIRECTORY_OR_PERMISSION' };
+      }
+      const layout = await detectLinkedLayout(rootHandle, year);
+      const segments = resolveSubdirSegments(layout, year, '02_Expenses_Receipts');
+      const targetDir = await traverseSubdirectory(rootHandle, segments, true);
+      if (!targetDir) {
+        return { success: false, error: 'SUBDIR_CREATE_FAILED' };
+      }
+
+      const safeName = receiptFileService.extractFileName(fileName);
+      await writeFileContent(targetDir, safeName, blob);
+      const relativePath = segments.length > 0 ? `${segments.join('/')}/${safeName}` : safeName;
+      return { success: true, fileName: safeName, relativePath };
+    } catch (err: any) {
+      console.warn('Failed to write receipt to archive folder:', err);
       return { success: false, error: err.message || 'WRITE_FAILED' };
     }
   },
@@ -502,9 +920,7 @@ export const receiptFileService = {
    */
   extractFileName: (pathOrName: string): string => {
     if (!pathOrName) return '';
-    // Strip trailing slashes
     const cleaned = pathOrName.trim().replace(/[\\/]+$/, '');
-    // Split on either / or \
     const segments = cleaned.split(/[\\/]/);
     return segments[segments.length - 1] || cleaned;
   },
@@ -517,12 +933,10 @@ export const receiptFileService = {
     if (!input) return '';
     const trimmed = input.trim();
 
-    // Block raw Base64 data URLs - never let large binaries into localStorage
     if (trimmed.startsWith('data:image/') || trimmed.startsWith('data:application/')) {
       return 'receipt_voucher.pdf';
     }
 
-    // Block dangerous script execution protocols
     if (/^(javascript:|vbscript:|data:text\/html)/i.test(trimmed)) {
       return '';
     }
@@ -543,11 +957,11 @@ export const receiptFileService = {
 
     const dirHandle = await receiptFileService.getReceiptDirectoryHandle('read');
     if (!dirHandle) {
-      return { 
-        success: false, 
-        type: 'file', 
+      return {
+        success: false,
+        type: 'file',
         error: 'NO_DIRECTORY',
-        message: 'No local receipt folder linked. Link a folder in Settings/Backup.' 
+        message: 'No Archive Folder connected. Connect or reconnect your folder first.',
       };
     }
 
@@ -559,10 +973,9 @@ export const receiptFileService = {
       ['00_Admin'],
       ['02_Expenses_Receipts'],
       ['01_Invoices'],
-      []
+      [],
     ];
 
-    // If filename year differs from active financialYear, check active year too
     if (targetYear !== fallbackYear) {
       candidateDirs.splice(
         2,
@@ -588,11 +1001,11 @@ export const receiptFileService = {
       }
 
       if (!foundHandle) {
-        return { 
-          success: false, 
-          type: 'file', 
-          error: 'FILE_NOT_FOUND', 
-          message: `File "${fileName}" not found inside linked folder "${dirHandle.name}".` 
+        return {
+          success: false,
+          type: 'file',
+          error: 'FILE_NOT_FOUND',
+          message: `File "${fileName}" not found inside Archive Folder "${dirHandle.name}".`,
         };
       }
 
@@ -600,15 +1013,14 @@ export const receiptFileService = {
       const blobUrl = URL.createObjectURL(file);
 
       const win = window.open(blobUrl, '_blank');
-      // Revoke ephemeral object URL after 60 seconds
       setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
 
       if (!win) {
-        return { 
-          success: false, 
-          type: 'file', 
-          error: 'POPUP_BLOCKED', 
-          message: 'Pop-up blocked by browser. Please allow pop-ups for Toiminimi Flow.' 
+        return {
+          success: false,
+          type: 'file',
+          error: 'POPUP_BLOCKED',
+          message: 'Pop-up blocked by browser. Please allow pop-ups for Toiminimi Flow.',
         };
       }
 
@@ -621,7 +1033,7 @@ export const receiptFileService = {
   /**
    * Safe Universal Opener:
    * - If http(s) URL: Opens in new tab with rel="noopener noreferrer".
-   * - If local file: Tries to read from connected folder.
+   * - If local file: Tries to read from connected Archive Folder.
    * - Fallback: Informs caller to offer "Copy Path".
    */
   openReceiptReference: async (refString?: string): Promise<ReceiptOpenResult> => {
@@ -631,7 +1043,6 @@ export const receiptFileService = {
 
     const trimmed = refString.trim();
 
-    // 1. Cloud / Web URL
     if (/^https?:\/\//i.test(trimmed)) {
       try {
         const url = new URL(trimmed);
@@ -644,20 +1055,16 @@ export const receiptFileService = {
       }
     }
 
-    // 2. Local File System Access API
     if (receiptFileService.isFileSystemAccessSupported()) {
       const localResult = await receiptFileService.openLocalFile(trimmed);
-      if (localResult.success) return localResult;
-      // If failed due to no directory or not found, return the specific result
       return localResult;
     }
 
-    // 3. Fallback to path copy
-    return { 
-      success: false, 
-      type: 'path', 
+    return {
+      success: false,
+      type: 'path',
       error: 'NOT_SUPPORTED',
-      message: 'Browser does not support direct local file opening. Use "Copy Path" instead.' 
+      message: 'Browser does not support direct local file opening. Use "Copy Path" instead.',
     };
   },
 
@@ -672,5 +1079,5 @@ export const receiptFileService = {
     } catch {
       return false;
     }
-  }
+  },
 };

@@ -6,6 +6,9 @@ import { generateInvoicePDF } from '../services/pdfService';
 import { formatFinnishCurrency, formatFinnishIban, formatFinnishPercent, formatReferenceNumber, INVOICE_UNIT_OPTIONS } from '../services/formatUtils';
 import { calculateInvoiceItemTotals, calculateInvoiceTotals } from '../services/invoiceCalculations';
 import { calculateRfReference, isFinnishIban, validateIban, validateRfReference, calculateFinnishReference, validateFinnishReference } from '../services/paymentCodeService';
+import { inferYearFromFileName } from '../services/receiptFileService';
+import { useArchiveFolder } from '../hooks/useArchiveFolder';
+import { ArchiveFolderBadge } from './ui/ArchiveFolderBadge';
 import { PaymentCodePanel } from './ui/PaymentCodePanel';
 
 const InvoiceForm: React.FC = () => {
@@ -78,6 +81,9 @@ const InvoiceForm: React.FC = () => {
 
   const [isEditingMode] = useState(() => !!localStorage.getItem('flow_edit_invoice_id'));
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [pdfFeedback, setPdfFeedback] = useState<{ text: string; type: 'success' | 'info' } | null>(null);
+  const invoiceYear = inferYearFromFileName(invoice.invoiceDate || '', new Date().getFullYear());
+  const { status: archiveStatus, layoutInfo: archiveLayout } = useArchiveFolder(invoiceYear);
   const [refManuallyEdited, setRefManuallyEdited] = useState(() => !!localStorage.getItem('flow_edit_invoice_id'));
   const vatIncluded = invoice.vatIncluded ?? true;
   const totals = calculateInvoiceTotals(invoice);
@@ -185,8 +191,23 @@ const InvoiceForm: React.FC = () => {
     setTimeout(() => setSaveSuccess(false), 3000);
   };
 
-  const handleExport = () => {
-    generateInvoicePDF(invoice);
+  const handleExport = async (forceBrowserDownload = false) => {
+    const res = await generateInvoicePDF(
+      invoice,
+      forceBrowserDownload ? { skipArchive: true } : undefined
+    );
+    if (res.savedToArchive) {
+      setPdfFeedback({
+        text: `Saved PDF directly to ${res.relativePath || res.fileName} in "${archiveStatus.dirName}".`,
+        type: 'success',
+      });
+    } else {
+      setPdfFeedback({
+        text: `Downloaded ${res.fileName} to your browser Downloads folder.`,
+        type: 'info',
+      });
+    }
+    setTimeout(() => setPdfFeedback(null), 5000);
   };
 
   const handleCustomerSelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -696,46 +717,92 @@ const InvoiceForm: React.FC = () => {
       </details>
 
       {/* Summary & Save Action Bar */}
-      <div className="bg-[#EDF4FC]/80 rounded-2xl p-5 sm:p-6 border border-[#BFDBFE] flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4">
-        <div className="space-y-1.5 min-w-0">
-          <div className="flex justify-between text-xs text-slate-600">
-            <span>Total (excl. VAT / net):</span>
-            <span className="font-mono font-medium tabular-nums ml-4">{formatFinnishCurrency(totals.exclVat)}</span>
-          </div>
-          {totals.byRate.map(row => (
-            <div key={row.vatRate} className="flex justify-between text-xs text-slate-600">
-              <span>VAT {formatFinnishPercent(row.vatRate)} (base {formatFinnishCurrency(row.taxableBase)}):</span>
-              <span className="font-mono font-medium tabular-nums ml-4">{formatFinnishCurrency(row.vatAmount)}</span>
-            </div>
-          ))}
-          {totals.byRate.length === 0 && (
+      <div className="bg-[#EDF4FC]/80 rounded-2xl p-5 sm:p-6 border border-[#BFDBFE] space-y-4">
+        <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4">
+          <div className="space-y-1.5 min-w-0">
             <div className="flex justify-between text-xs text-slate-600">
-              <span>Total VAT:</span>
-              <span className="font-mono font-medium tabular-nums ml-4">{formatFinnishCurrency(totals.vat)}</span>
+              <span>Total (excl. VAT / net):</span>
+              <span className="font-mono font-medium tabular-nums ml-4">{formatFinnishCurrency(totals.exclVat)}</span>
             </div>
-          )}
-          <div className="flex justify-between text-base font-bold text-slate-900 pt-1 border-t border-[#BFDBFE]">
-            <span>Total Payable:</span>
-            <span className="font-mono text-[#003580] tabular-nums ml-4">{formatFinnishCurrency(totals.total)}</span>
+            {totals.byRate.map(row => (
+              <div key={row.vatRate} className="flex justify-between text-xs text-slate-600">
+                <span>VAT {formatFinnishPercent(row.vatRate)} (base {formatFinnishCurrency(row.taxableBase)}):</span>
+                <span className="font-mono font-medium tabular-nums ml-4">{formatFinnishCurrency(row.vatAmount)}</span>
+              </div>
+            ))}
+            {totals.byRate.length === 0 && (
+              <div className="flex justify-between text-xs text-slate-600">
+                <span>Total VAT:</span>
+                <span className="font-mono font-medium tabular-nums ml-4">{formatFinnishCurrency(totals.vat)}</span>
+              </div>
+            )}
+            <div className="flex justify-between text-base font-bold text-slate-900 pt-1 border-t border-[#BFDBFE]">
+              <span>Total Payable:</span>
+              <span className="font-mono text-[#003580] tabular-nums ml-4">{formatFinnishCurrency(totals.total)}</span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 pt-2 md:pt-0">
+            <button 
+              onClick={handleSave} 
+              className="flex-1 md:flex-initial flex items-center justify-center px-5 py-2.5 bg-white text-[#003580] font-semibold text-xs rounded-xl hover:bg-slate-50 transition shadow-xs border border-slate-200 min-h-[44px]"
+            >
+              <Save size={16} className="mr-1.5" /> 
+              <span>{isEditingMode ? 'Update Invoice' : 'Save Invoice'}</span>
+            </button>
+            <button 
+              onClick={() => handleExport(false)} 
+              className="flex-1 md:flex-initial flex items-center justify-center px-5 py-2.5 bg-[#003580] hover:bg-[#002868] text-white font-semibold text-xs rounded-xl transition shadow-xs min-h-[44px]"
+              title={
+                archiveStatus.state === 'connected'
+                  ? `Saves directly into ${archiveLayout.invoicesPath} in "${archiveStatus.dirName}"`
+                  : 'Downloads PDF to your browser Downloads folder'
+              }
+            >
+              <Download size={16} className="mr-1.5" /> 
+              <span>{archiveStatus.state === 'connected' ? 'Save PDF to Archive' : 'Download PDF'}</span>
+            </button>
           </div>
         </div>
 
-        <div className="flex items-center space-x-2 pt-2 md:pt-0">
-          <button 
-            onClick={handleSave} 
-            className="flex-1 md:flex-initial flex items-center justify-center px-5 py-2.5 bg-white text-[#003580] font-semibold text-xs rounded-xl hover:bg-slate-50 transition shadow-xs border border-slate-200 min-h-[44px]"
-          >
-            <Save size={16} className="mr-1.5" /> 
-            <span>{isEditingMode ? 'Update Invoice' : 'Save Invoice'}</span>
-          </button>
-          <button 
-            onClick={handleExport} 
-            className="flex-1 md:flex-initial flex items-center justify-center px-5 py-2.5 bg-[#003580] hover:bg-[#002868] text-white font-semibold text-xs rounded-xl transition shadow-xs min-h-[44px]"
-          >
-            <Download size={16} className="mr-1.5" /> 
-            <span>Download PDF</span>
-          </button>
+        {/* Archive Folder status & cue row */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#BFDBFE]/70 text-[11px] text-slate-600">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <ArchiveFolderBadge
+              variant="compact"
+              year={invoiceYear}
+              contextHint="Connect your shared Archive Folder to save invoice PDFs straight into <Year>/01_Invoices/."
+              onStatusFeedback={(text, type) => setPdfFeedback({ text, type: type === 'success' ? 'success' : 'info' })}
+            />
+            <span>
+              {archiveStatus.state === 'connected'
+                ? <>PDF saves to <code className="font-mono font-semibold text-slate-800">{archiveLayout.invoicesPath}</code>.</>
+                : archiveStatus.state === 'needs_permission'
+                  ? 'Reconnect folder to save directly, or click Download PDF.'
+                  : 'PDF goes to your browser Downloads folder.'}
+            </span>
+          </div>
+          {archiveStatus.state === 'connected' && (
+            <button
+              type="button"
+              onClick={() => handleExport(true)}
+              className="text-[#003580] font-semibold hover:underline min-h-[32px]"
+            >
+              Download copy instead
+            </button>
+          )}
         </div>
+
+        {pdfFeedback && (
+          <div className={`p-2.5 rounded-xl border text-xs font-medium flex items-center gap-2 ${
+            pdfFeedback.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-white border-blue-200 text-[#003580]'
+          }`}>
+            <CheckCircle2 size={14} className="shrink-0" />
+            <span>{pdfFeedback.text}</span>
+          </div>
+        )}
       </div>
     </div>
   );

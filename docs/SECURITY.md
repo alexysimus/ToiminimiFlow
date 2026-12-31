@@ -98,11 +98,13 @@ Handling financial receipts and invoices entails stringent data privacy, quota c
   - The storage service and sanitizers actively reject and strip Base64 strings (`data:image/...`).
 
 ### 2. Browser Sandboxing & File System Access API
-- For local folder receipts, the app uses the modern W3C **File System Access API** (`window.showDirectoryPicker()`):
-  - **Explicit User Consent**: The browser prompts the user explicitly before granting access to a designated folder.
+- For the shared local **Archive Folder**, the app uses the modern W3C **File System Access API** (`window.showDirectoryPicker()`):
+  - **Explicit User Consent & Honest Session State**: The browser prompts before granting access and resets write permission after browser restarts; the app checks `queryPermission()` silently and never triggers surprise permission prompts in background timers (silent session auto-backup runs only when `readwrite` is already granted).
   - **Scoped Directory Access**: The application cannot browse arbitrary system partitions or access directories beyond the user-selected folder handle.
+  - **Original Files Untouched**: Copying an expense receipt creates a renamed copy inside `<Year>/02_Expenses_Receipts/` without deleting or modifying the source file.
   - **Secure Handle Persistence**: The `FileSystemDirectoryHandle` is stored securely within the browser's origin-isolated IndexedDB (`toiminimi_fs_db`), completely inaccessible to external origins or scripts.
   - **Memory-Safe Object URLs**: Temporary viewing utilizes `URL.createObjectURL(file)` held only in transient client memory, which is automatically revoked upon window closure.
+  - **No In-App Cloud OAuth**: To keep private cloud copies without expanding attack surface or adding third-party tokens, users can optionally link a local folder synced by their OS desktop client (Google Drive for Desktop, OneDrive, iCloud Drive, or Dropbox).
 
 ### 3. URL Protocol Sanitization & XSS Defense
 - URLs entered for cloud receipts (Google Drive, iCloud, Dropbox, OneDrive) undergo strict protocol validation via `new URL()`:

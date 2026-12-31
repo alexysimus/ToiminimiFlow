@@ -36,7 +36,7 @@ Toiminimi Flow is **100% local-first with zero backend, zero accounts, and zero 
 
 - **Zero Signup or Backend**: No login, no password database, no cloud servers, and no analytics cookies. Open the app and start invoicing and bookkeeping immediately.
 - **On-Device Storage**: All ledger records stay inside your browser (`localStorage` for active state, IndexedDB for git-like snapshots and your linked folder handle).
-- **Zero-Binary Receipt References & Local Folder Access**: Because browser `localStorage` has a ~5MB quota, receipts are never stored as Base64 strings (0 bytes binary). Connect a local folder once via the **W3C File System Access API** to open local PDFs/images in 1 click, or save external links (for example your own Google Drive, iCloud, Dropbox, or OneDrive folder) with no quota limits.
+- **Zero-Binary Receipt References & Unified Archive Folder**: Because browser `localStorage` has a ~5MB quota, receipts are never stored as Base64 strings (0 bytes binary). Connect one shared **Archive Folder** via the **W3C File System Access API** to save invoice PDFs, copy/auto-rename expense receipts, save JSON backups, and open files in 1 click, or store external links (for example your own Google Drive, iCloud, Dropbox, or OneDrive link).
 - **Zero Third-Party Runtime Scripts & Strict CSP**: All JS and CSS (including build-time Tailwind CSS v4) are bundled locally with zero runtime CDN scripts, zero inline executable `<script>` tags, and defense-in-depth HTTP headers (`CSP`, `HSTS`, `COOP`, `CORP`, `X-Frame-Options`, `nosniff`) configured in `firebase.json`.
 - **User-Owned Multi-Device Backups**: Move or merge data between computers using **unencrypted local JSON backups** (`toiminimi-backup_YYYY-MM-DD.json`) stored in your own private folder or personal cloud client with the built-in Smart Merge engine. No third-party app ever gets access to your files.
 
@@ -88,7 +88,12 @@ Toiminimi Flow is **100% local-first with zero backend, zero accounts, and zero 
   - **Deterministic Diff Engine**: Line-by-line visual inspector showing exact additions (`+`), modifications (`~`), and deletions (`-`) across invoices, expenses, travel records, and business settings with financial KPI deltas.
   - **Multi-Device Smart Merge Engine**: Seamlessly combine changes across multiple PCs/laptops (e.g. desktop at office and laptop at home) using UUID matching and timestamp resolution with zero lost edits.
   - **Auto-Safety Restores**: Generates an automatic safety snapshot prior to restoring older checkpoints or importing backup files so no work is ever lost.
-  - **Zero-Storage Local Folder Sync**: Connect a local folder once via W3C File System Access API to save `toiminimi-backup_YYYY-MM-DD.json` (plus `toiminimi_latest_backup.json`) into `<Year>/05_Backups/` (or flat folder root) automatically. **Open Receipt** searches `<Year>/02_Expenses_Receipts/`, `<Year>/01_Invoices/`, `00_Admin/`, and the root folder; invoice PDFs and receipt files are placed in those subfolders manually.
+  - **Unified Archive Folder Routing & Tips**: Connect one local folder (shared across **Backup**, **Expense**, and **Invoice** tabs) via the W3C File System Access API. When connected with active read/write permission, the app detects your folder layout (`Archive Root`, `Year Folder`, single bucket, or `Flat`), offers a 1-click **Create `<Year>` Folders** helper, and routes:
+  - Outgoing invoice PDFs → `<Year>/01_Invoices/INV-YYYY-NNN_Client_YYYY-MM-DD.pdf` (falls back to normal browser download if disconnected or needing reconnect)
+  - Expense receipts → optional 1-click copy & auto-rename to `<Year>/02_Expenses_Receipts/YYYY-MM-DD_Vendor_XX-XXEUR_Category.<ext>` (keeps original file untouched)
+  - Backups → `toiminimi-backup_YYYY-MM-DD.json` and `toiminimi_latest_backup.json` in `<Year>/05_Backups/`, plus optional silent session auto-backup (updates `toiminimi_latest_backup.json` 8 seconds after edits stop without popup prompts)
+  - **1-click reconnect after browser restart**: Chromium resets folder write permissions on restart; status badges show when a single click is needed to resume direct writes.
+  - **Zero-backend cloud backup tip**: To keep private cloud copies automatically without connecting any app account or OAuth, link a local folder managed by your OS desktop sync client (such as Google Drive for Desktop, OneDrive, iCloud Drive, or Dropbox). The app remains 100% local while your OS syncs saved files in the background.
 
 ---
 

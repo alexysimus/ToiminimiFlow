@@ -1,19 +1,26 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { 
-  Plus, Trash2, Save, Upload, Sparkles, Check, Edit3, ArrowLeft, 
-  CheckCircle2, Link2, ExternalLink, Folder, FolderOpen, Copy, Eye, FileText, AlertCircle 
+  Plus, Trash2, Save, Upload, Sparkles, Check, Edit3, 
+  CheckCircle2, Link2, ExternalLink, Copy, Eye, FileText, AlertCircle, FolderOutput 
 } from 'lucide-react';
 import { Expense, ExpenseItem, ExpenseCategory } from '../types';
 import { storageService } from '../services/storageService';
-import { receiptFileService } from '../services/receiptFileService';
+import {
+  receiptFileService,
+  buildExpenseReceiptFileName,
+  inferYearFromFileName,
+} from '../services/receiptFileService';
 import { formatFinnishCurrency } from '../services/formatUtils';
+import { useArchiveFolder } from '../hooks/useArchiveFolder';
+import { ArchiveFolderBadge } from './ui/ArchiveFolderBadge';
 
 const ExpenseForm: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
-  const [linkedDir, setLinkedDir] = useState<string | null>(null);
-  const [receiptFeedback, setReceiptFeedback] = useState<string | null>(null);
+  const [receiptFeedback, setReceiptFeedback] = useState<{ text: string; type: 'info' | 'success' | 'error' } | null>(null);
   const [isCopied, setIsCopied] = useState(false);
+  const [pendingReceiptFile, setPendingReceiptFile] = useState<File | null>(null);
+  const [isSavingReceipt, setIsSavingReceipt] = useState(false);
 
   const [expense, setExpense] = useState<Expense>(() => {
     const editId = localStorage.getItem('flow_edit_expense_id');
@@ -47,10 +54,12 @@ const ExpenseForm: React.FC = () => {
 
   const [isEditingMode] = useState(() => !!localStorage.getItem('flow_edit_expense_id'));
 
+  const expenseYear = inferYearFromFileName(expense.paymentDate || '', new Date().getFullYear());
+  const { status: archiveStatus, layoutInfo: archiveLayout } = useArchiveFolder(expenseYear);
+
   useEffect(() => {
     localStorage.removeItem('flow_edit_expense_id');
     localStorage.removeItem('flow_copy_expense_id');
-    receiptFileService.getReceiptDirectoryName().then(setLinkedDir);
     if (expense.items.length === 0 && !isEditingMode) {
       addRow();
     }
@@ -58,25 +67,52 @@ const ExpenseForm: React.FC = () => {
 
   const totalExpense = expense.items.reduce((acc, item) => acc + (item.amount || 0), 0);
 
+  const suggestedArchiveFileName = pendingReceiptFile
+    ? buildExpenseReceiptFileName({
+        date: expense.paymentDate,
+        description: expense.items[0]?.description || pendingReceiptFile.name.replace(/\.[^.]+$/, ''),
+        amount: totalExpense,
+        category: expense.items[0]?.category,
+        originalFileName: pendingReceiptFile.name,
+      })
+    : '';
+
+  const showReceiptFeedback = (text: string, type: 'info' | 'success' | 'error' = 'info', duration = 4500) => {
+    setReceiptFeedback({ text, type });
+    setTimeout(() => setReceiptFeedback(null), duration);
+  };
+
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    // Store only the filename/reference - keeping localStorage lightweight and privacy-first
+    // Keep File only in transient memory for optional 1-click copy into Archive Folder.
+    // Only the filename string is stored in localStorage.
+    setPendingReceiptFile(file);
     setExpense(prev => ({ ...prev, receiptUrl: file.name }));
+    event.target.value = '';
   };
 
-  const handleConnectDirectory = async () => {
-    const res = await receiptFileService.linkReceiptDirectory();
-    if (res.success && res.dirName) {
-      setLinkedDir(res.dirName);
-      setReceiptFeedback(`Connected folder: "${res.dirName}"`);
-      setTimeout(() => setReceiptFeedback(null), 3500);
-    } else if (res.error && res.error !== 'USER_CANCELLED') {
-      if (res.error === 'NOT_SUPPORTED') {
-        alert('Your browser does not support folder access. You can still paste file paths and use "Copy Path".');
+  const handleCopyReceiptToArchive = async () => {
+    if (!pendingReceiptFile) return;
+    setIsSavingReceipt(true);
+    try {
+      const targetName = suggestedArchiveFileName || pendingReceiptFile.name;
+      const res = await receiptFileService.writeExpenseReceiptToFolder(expenseYear, targetName, pendingReceiptFile);
+      if (res.success && res.fileName) {
+        setExpense(prev => ({ ...prev, receiptUrl: res.fileName }));
+        setPendingReceiptFile(null);
+        showReceiptFeedback(
+          `Saved copy to ${res.relativePath || res.fileName}. Your original file was kept untouched.`,
+          'success',
+          5500
+        );
+      } else if (res.error === 'NO_DIRECTORY_OR_PERMISSION') {
+        showReceiptFeedback('Connect or reconnect your Archive Folder first to save a copy automatically.', 'error');
       } else {
-        alert('Could not connect folder: ' + res.error);
+        showReceiptFeedback(`Could not save copy to archive: ${res.error || 'Unknown error'}`, 'error');
       }
+    } finally {
+      setIsSavingReceipt(false);
     }
   };
 
@@ -85,16 +121,18 @@ const ExpenseForm: React.FC = () => {
     const res = await receiptFileService.openReceiptReference(expense.receiptUrl);
     if (!res.success) {
       if (res.error === 'NO_DIRECTORY') {
-        setReceiptFeedback('Link your receipts folder above to view local files in 1 click.');
+        showReceiptFeedback('Connect or reconnect your Archive Folder above to open local files in 1 click.', 'info');
       } else if (res.error === 'FILE_NOT_FOUND') {
-        setReceiptFeedback(`File "${receiptFileService.extractFileName(expense.receiptUrl)}" not found in folder "${linkedDir}".`);
+        showReceiptFeedback(
+          `File "${receiptFileService.extractFileName(expense.receiptUrl)}" not found in "${archiveStatus.dirName || 'Archive Folder'}".`,
+          'error'
+        );
       } else {
-        setReceiptFeedback('Could not open file directly. Copying path to clipboard.');
+        showReceiptFeedback('Could not open file directly. Copying path to clipboard.', 'info');
         await receiptFileService.copyReceiptPath(expense.receiptUrl);
         setIsCopied(true);
         setTimeout(() => setIsCopied(false), 2000);
       }
-      setTimeout(() => setReceiptFeedback(null), 4000);
     }
   };
 
@@ -178,34 +216,17 @@ const ExpenseForm: React.FC = () => {
           {/* Smart Receipt Section: Link/Path or File Upload */}
           <div className="p-5 bg-white border border-slate-200/80 rounded-2xl shadow-xs space-y-3.5 flex flex-col justify-between">
             <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                 <label className="block text-xs font-semibold text-slate-700">
                   Receipt Voucher
                 </label>
-                
-                {/* Linked Folder Indicator / Connector */}
-                {linkedDir ? (
-                  <button
-                    type="button"
-                    onClick={handleConnectDirectory}
-                    className="inline-flex items-center space-x-1.5 px-2.5 py-1 text-[11px] font-semibold text-[#003580] bg-[#EDF4FC] hover:bg-blue-100/80 border border-[#BFDBFE] rounded-lg transition"
-                    title="Change connected receipt folder"
-                  >
-                    <FolderOpen size={13} className="text-[#003580]" />
-                    <span className="truncate max-w-[120px]">Folder: {linkedDir}</span>
-                    <span className="text-[10px] text-slate-400">Change</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleConnectDirectory}
-                    className="inline-flex items-center space-x-1 px-2.5 py-1 text-[11px] font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
-                    title="Connect your local receipts folder (e.g. Documents/Receipts) to open files in 1 click"
-                  >
-                    <Folder size={13} />
-                    <span>Connect Folder</span>
-                  </button>
-                )}
+
+                <ArchiveFolderBadge
+                  variant="compact"
+                  year={expenseYear}
+                  contextHint="Connect your shared Archive Folder to copy & auto-rename receipts and open them in 1 click."
+                  onStatusFeedback={(text, type) => showReceiptFeedback(text, type)}
+                />
               </div>
               
               <div className="flex items-center space-x-2">
@@ -274,15 +295,59 @@ const ExpenseForm: React.FC = () => {
               </div>
             )}
 
+            {/* 1-Click Auto-Rename & Copy into Archive Folder */}
+            {pendingReceiptFile && (
+              <div className="p-3 bg-[#EDF4FC]/70 border border-[#BFDBFE] rounded-xl space-y-2 text-xs">
+                <div className="space-y-0.5 min-w-0">
+                  <span className="font-bold text-[#003580] block">
+                    Save copy to Archive Folder ({archiveLayout.receiptsPath})
+                  </span>
+                  <span className="text-[11px] text-slate-600 block break-all">
+                    Suggested name: <code className="font-mono font-semibold text-slate-800">{suggestedArchiveFileName}</code>
+                  </span>
+                  <span className="text-[11px] text-slate-500 block">
+                    Copies locally and keeps your original file untouched. Only the filename is stored in the browser.
+                  </span>
+                </div>
+                {archiveStatus.state === 'connected' ? (
+                  <button
+                    type="button"
+                    onClick={handleCopyReceiptToArchive}
+                    disabled={isSavingReceipt}
+                    className="w-full py-2 px-3 bg-[#003580] hover:bg-[#002868] text-white text-xs font-semibold rounded-lg transition flex items-center justify-center gap-1.5 min-h-[40px]"
+                  >
+                    <FolderOutput size={14} />
+                    <span>{isSavingReceipt ? 'Saving copy...' : 'Save copy to Archive'}</span>
+                  </button>
+                ) : (
+                  <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                    {archiveStatus.state === 'needs_permission'
+                      ? 'Click Reconnect above to copy & auto-rename straight into your Archive Folder.'
+                      : 'Optional: connect an Archive Folder above to copy & auto-rename receipts automatically.'}
+                  </p>
+                )}
+              </div>
+            )}
+
             {receiptFeedback && (
-              <div className="p-2.5 bg-blue-50 border border-blue-200 rounded-xl text-xs text-[#003580] flex items-center space-x-2 animate-in fade-in">
-                <AlertCircle size={14} className="shrink-0" />
-                <span>{receiptFeedback}</span>
+              <div className={`p-2.5 border rounded-xl text-xs flex items-center space-x-2 animate-in fade-in ${
+                receiptFeedback.type === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  : receiptFeedback.type === 'error'
+                    ? 'bg-rose-50 border-rose-200 text-rose-800'
+                    : 'bg-blue-50 border-blue-200 text-[#003580]'
+              }`}>
+                {receiptFeedback.type === 'success' ? (
+                  <CheckCircle2 size={14} className="shrink-0 text-emerald-600" />
+                ) : (
+                  <AlertCircle size={14} className="shrink-0" />
+                )}
+                <span>{receiptFeedback.text}</span>
               </div>
             )}
 
             <p className="text-[11px] text-slate-500 leading-relaxed">
-              💡 <strong>Zero-Storage Privacy:</strong> Toiminimi Flow never uploads or stores binary images in your browser. Files remain in your local folder or private cloud (Google Drive/iCloud).
+              <strong>Zero-Storage Privacy:</strong> Toiminimi Flow never uploads or stores binary images in your browser. Tip: fill Description and Amount first for the cleanest auto-renamed filename.
             </p>
           </div>
 
