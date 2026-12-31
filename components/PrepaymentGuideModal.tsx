@@ -49,7 +49,7 @@ export const PrepaymentGuideModal: React.FC<PrepaymentGuideModalProps> = ({
               4 Golden Tax Rules for Sole Traders
             </h3>
             <span className="text-[11px] font-semibold text-[#003580] bg-[#EDF4FC] px-2.5 py-0.5 rounded-full">
-              Verohallinto 2026
+              Verohallinto 2027
             </span>
           </div>
 

@@ -108,7 +108,7 @@ graph TD
    - `grossAmount`, `feeAmount` (deductible business operating expense), `netAmount`.
    - `date`, `description`, `reference`, `updatedAt`, `deletedAt`.
 4. **`MileageEntry`**:
-   - `date`, `route`, `kilometers`, `purpose`, `passengers`, `ratePerKm` (€0.55 standard 2026).
+   - `date`, `route`, `kilometers`, `purpose`, `passengers`, `ratePerKm` (€0.58 standard 2027; €0.55 in 2026).
    - `deductionAmount`, `updatedAt`, `deletedAt`.
 5. **`HomeOfficeDeduction`**:
    - `method` (`tier_1` €980, `tier_2` €490, `tier_3` €245, or `actual`).

@@ -128,7 +128,7 @@ All numerical, temporal, and financial values must adhere to the Finnish nationa
 | Format Type | Finnish SFS 4175 Standard | Incorrect / Non-Compliant | Utility Function |
 | :--- | :--- | :--- | :--- |
 | **Currency** | `18 255,00 €` (non-breaking space thousands, comma decimal, trailing €) | `€18,255.00` or `18.255,00 €` | `formatFinnishCurrency(num)` |
-| **Decimals** | `25,5 %`, `0,55 €/km` (comma decimal separator) | `25.5%`, `0.55` | `formatFinnishPercent(num)` |
+| **Decimals** | `25,5 %`, `0,58 €/km` (comma decimal separator) | `25.5%`, `0.58` | `formatFinnishPercent(num)` |
 | **Dates** | `d.m.yyyy` (`23.10.2026`, `2.2.2026` no leading zero on day/month) | `2026-10-23`, `10/23/2026` | `formatFinnishDate(date)` |
 | **Date Ranges** | `2.10.2026 – 15.1.2027` (en-dash with spaces) | `2.10.2026-15.1.2027` | `formatFinnishDateRange(s, e)` |
 | **Time** | `klo 18.45` or `18.45` (24-hour clock, period separator) | `6:45 PM`, `18:45` | `formatFinnishTime(date)` |
@@ -152,14 +152,14 @@ All numerical, temporal, and financial values must adhere to the Finnish nationa
 | **Prepayment / Prepayments** | *Ennakkovero* | Verohallinto (`vero.fi`) | Advance income tax installments |
 | **Additional prepayment** | *Lisäennakko* | Verohallinto (`vero.fi`) | Voluntary top-up to reduce back taxes and interest |
 | **Back taxes** *(residual tax)* | *Jäännösvero* *(informal: mätkyt)* | Verohallinto (`vero.fi`) | Tax still owed after final tax assessment |
-| **Entrepreneur deduction** | *Yrittäjävähennys* | Verohallinto (`vero.fi`) | Automatic 5% deduction calculated by Vero (not entered manually) |
+| **Entrepreneur deduction** | *Yrittäjävähennys* | Verohallinto (`vero.fi`) | Automatic deduction calculated by Vero: 5,5 % from 2027, 5 % in 2026 (not entered manually) |
 | **Net sales** | *Liikevaihto (ALV 0 %)* | Verohallinto (`vero.fi`) | Regular sales revenue excluding VAT and discounts |
 | **Grants and subsidies** | *Saadut tuet ja avustukset* | Verohallinto (`vero.fi`) | Public grants (e.g. *starttiraha*), ALV 0 % |
 | **Start-up grant** | *Starttiraha* | Työmarkkinatori (`tyomarkkinatori.fi`) | Discretionary early-stage entrepreneur support |
 | **Materials and supplies** | *Aineet ja tarvikkeet* | Verohallinto (`vero.fi`) | Raw materials, goods, and supplies |
 | **Other deductible expenses** | *Muut vähennyskelpoiset kulut* | Verohallinto (`vero.fi`) | Software, marketing, insurance, fees, travel |
 | **Additional deductions** | *Lisävähennykset* | Verohallinto (`vero.fi`) | Temporary business trips & workspace deductions |
-| **Driver's log / Kilometre allowance** | *Ajopäiväkirja / Kilometrikorvaus* | Verohallinto (`vero.fi`) | Private car business trips (0,55 €/km in 2026) |
+| **Driver's log / Kilometre allowance** | *Ajopäiväkirja / Kilometrikorvaus* | Verohallinto (`vero.fi`) | Private car business trips (0,58 €/km in 2027; 0,55 €/km in 2026) |
 | **Workspace deduction** | *Työhuonevähennys* | Verohallinto (`vero.fi`) | Formula tiers for sole traders (980 € / 490 € / 245 €) |
 | **Self-employed persons' pension insurance (YEL)** | *Yrittäjän eläkevakuutus (YEL-vakuutus)* | ETK (`etk.fi`) / `tyoelake.fi` | Statutory self-employed pension |
 | **Value added tax (VAT)** | *Arvonlisävero (ALV)* | Verohallinto (`vero.fi`) | Indirect consumption tax |

@@ -197,7 +197,7 @@ const ExpenseForm: React.FC = () => {
               {isEditingMode ? 'Edit Expense' : 'Record Business Expense'}
             </h1>
             <p className="text-xs text-slate-500 font-medium truncate">
-              Single-entry cash-basis bookkeeping (Finnish Tax Administration 2026)
+              Single-entry cash-basis bookkeeping (Finnish Tax Administration 2027)
             </p>
           </div>
         </div>
@@ -236,7 +236,7 @@ const ExpenseForm: React.FC = () => {
                     type="text"
                     value={expense.receiptUrl || ''}
                     onChange={(e) => setExpense({ ...expense, receiptUrl: e.target.value })}
-                    placeholder="e.g. 2026-11_telia.pdf or https://drive.google.com/..."
+                    placeholder="e.g. 2027-01_telia.pdf or https://drive.google.com/..."
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-base sm:text-xs pl-8 pr-3 py-2.5 font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#003580] min-h-[44px]"
                   />
                 </div>

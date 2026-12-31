@@ -336,7 +336,7 @@ export const storageService = {
     }
   },
 
-  getHomeOfficeDeduction: (year: number = 2026): HomeOfficeDeduction => {
+  getHomeOfficeDeduction: (year: number = Math.max(2027, new Date().getFullYear())): HomeOfficeDeduction => {
     const map = storageService.getHomeOfficeMap();
     if (map[year]) return map[year];
     return {
@@ -373,7 +373,7 @@ export const storageService = {
       vatPeriod: 'year', // Standard for small toiminimi under €30k
       personalTaxRate: 13.0, // Default 13.0%
       prepaymentTaxAssessed: 0,
-      financialYear: 2026,
+      financialYear: Math.max(2027, new Date().getFullYear()),
       incomeMode: 'all_issued'
     };
   },
@@ -461,7 +461,7 @@ export const storageService = {
     const syncMeta = storageService.getSyncMetadata();
     const data = {
       schemaVersion: 2,
-      appVersion: '2.0-vero-2026',
+      appVersion: '2.1-vero-2027',
       deviceId: syncMeta.deviceId,
       exportedAt: new Date().toISOString(),
       invoices: storageService.getInvoices(),

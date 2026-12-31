@@ -69,7 +69,7 @@ const calculateStateKpis = (
   taxSettings?: TaxSettings
 ): SnapshotKpiSummary => {
   const currentSettings = taxSettings || storageService.getTaxSettings();
-  const yr = currentSettings.financialYear || 2026;
+  const yr = currentSettings.financialYear || Math.max(2027, new Date().getFullYear());
   const ho = homeOfficeMap[yr] || storageService.getHomeOfficeDeduction(yr);
 
   const activeInvoices = invoices.filter(i => !i.deletedAt);

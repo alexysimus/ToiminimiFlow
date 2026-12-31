@@ -5,38 +5,156 @@ import {
 } from '../types';
 import { calculateInvoiceTotals } from './invoiceCalculations';
 
+export const DEFAULT_FINANCIAL_YEAR = Math.max(2027, new Date().getFullYear());
+
+export interface YearTaxRates {
+  year: number;
+  mileageRate: number;
+  trailerRate: number;
+  passengerRate: number;
+  entrepreneurDeductionRate: number;
+  yelMandatoryThreshold: number;
+  yelUnemploymentThreshold: number;
+  yelBaseRate: number;
+  yelDiscountRate: number;
+  reliefInterestRate: number;
+  homeOfficeTier1: number;
+  homeOfficeTier2: number;
+  homeOfficeTier3: number;
+  perDiemFull: number;
+  perDiemPart: number;
+  mealAllowance: number;
+}
+
+/**
+ * Year-aware Finnish statutory tax parameters (Verohallinto, ETK / Työeläke.fi, Kela).
+ * Preserves exact 2026 rates for closing 2026 returns while applying 2027 rules by default.
+ */
+export function getTaxRatesForYear(year: number): YearTaxRates {
+  if (year >= 2027) {
+    return {
+      year,
+      mileageRate: 0.58,                // 0,58 €/km (Verohallinto 2027 decision, 23.10.2026)
+      trailerRate: 0.10,                // +0,10 €/km trailer add-on (perävaunukorotus)
+      passengerRate: 0.04,              // +0,04 €/km per extra business passenger (matkustajakorotus)
+      entrepreneurDeductionRate: 0.055, // 5,5 % Entrepreneur deduction (yrittäjävähennys from 2027)
+      yelMandatoryThreshold: 9758.84,   // 9 758,84 €/yr (YEL minimum 2027, ~813,24 €/mo)
+      yelUnemploymentThreshold: 16033,  // 16 033 €/yr (Yrittäjäkassa / Kela threshold 2027)
+      yelBaseRate: 24.4,                // 24,4 % uniform across all ages
+      yelDiscountRate: 0.22,            // 22 % new-entrepreneur discount for first 48 months (~19,032 %)
+      reliefInterestRate: 4.5,          // 4,5 % reduced late-payment interest (huojennettu viivästyskorko)
+      homeOfficeTier1: 980,             // 980 €/yr (>50 % remote work - retained for sole traders)
+      homeOfficeTier2: 490,             // 490 €/yr (25-50 % remote work)
+      homeOfficeTier3: 245,             // 245 €/yr (occasional remote work)
+      perDiemFull: 55,                  // 55,00 € (>10 h domestic trip, reference)
+      perDiemPart: 25,                  // 25,00 € (>6 h domestic trip, reference)
+      mealAllowance: 13.75              // 13,75 € (ateriakorvaus, reference)
+    };
+  }
+
+  return {
+    year,
+    mileageRate: year === 2026 ? 0.55 : 0.59, // 2026: 0,55 €/km; 2025: 0,59 €/km
+    trailerRate: 0.09,
+    passengerRate: 0.04,
+    entrepreneurDeductionRate: 0.05,    // 5 % Entrepreneur deduction for 2026 and earlier
+    yelMandatoryThreshold: 9423.09,     // 9 423,09 €/yr (YEL minimum 2026)
+    yelUnemploymentThreshold: 15481,    // 15 481 €/yr (Yrittäjäkassa / Kela threshold 2026)
+    yelBaseRate: 24.4,                  // 24,4 % uniform across all ages
+    yelDiscountRate: 0.22,
+    reliefInterestRate: 4.5,
+    homeOfficeTier1: 980,
+    homeOfficeTier2: 490,
+    homeOfficeTier3: 245,
+    perDiemFull: 54,
+    perDiemPart: 25,
+    mealAllowance: 13.5
+  };
+}
+
+/**
+ * Shift Saturday/Sunday ISO dates (YYYY-MM-DD) to the following Monday using pure UTC math.
+ */
+export function shiftWeekendToNextBusinessDay(isoDate: string): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  const day = dt.getUTCDay();
+  if (day === 6) dt.setUTCDate(dt.getUTCDate() + 2);
+  else if (day === 0) dt.setUTCDate(dt.getUTCDate() + 1);
+  return dt.toISOString().slice(0, 10);
+}
+
+/**
+ * Returns the last weekday (Mon-Fri) of January for the given year.
+ * Used for interest-free additional prepayment (lisäennakko) before 4,5 % relief interest starts Feb 1.
+ */
+export function getLastWeekdayOfJanuary(year: number): string {
+  const dt = new Date(Date.UTC(year, 0, 31));
+  const day = dt.getUTCDay();
+  if (day === 6) dt.setUTCDate(dt.getUTCDate() - 1);
+  else if (day === 0) dt.setUTCDate(dt.getUTCDate() - 2);
+  return dt.toISOString().slice(0, 10);
+}
+
+/**
+ * Returns the next upcoming monthly VAT return deadline (12th of the second month, weekend-shifted).
+ */
+export function getNextMonthlyVatDueDate(year: number, today: Date = new Date()): string {
+  const todayUtc = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
+  // Monthly deadlines for tax year `year` run from March `year` (Jan period) through February `year + 1` (Dec period)
+  for (let periodMonth = 0; periodMonth < 12; periodMonth++) {
+    const dueMonthDate = new Date(Date.UTC(year, periodMonth + 2, 12));
+    const shifted = shiftWeekendToNextBusinessDay(dueMonthDate.toISOString().slice(0, 10));
+    const shiftedDate = new Date(`${shifted}T00:00:00Z`);
+    if (shiftedDate.getTime() >= todayUtc.getTime()) {
+      return shifted;
+    }
+  }
+  return shiftWeekendToNextBusinessDay(`${year + 1}-02-12`);
+}
+
 export const VERO_CONSTANTS = {
-  MILEAGE_RATE_2026: 0.55,                // 0,55 €/km (Verohallinnon vahvistama kilometrikorvaus 2026)
+  MILEAGE_RATE_2027: 0.58,                // 0,58 €/km (Verohallinto decision for 2027)
+  MILEAGE_RATE_2026: 0.55,                // 0,55 €/km (2026)
   MILEAGE_RATE_2025: 0.59,                // 0,59 €/km (2025)
-  PASSENGER_RATE_2026: 0.04,              // +0,04 €/km per additional business passenger (matkustajakorotus)
-  TRAILER_RATE_2026: 0.09,                // +0,09 €/km with heavy work trailer (perävaunukorotus)
-  HOME_OFFICE_TIER_1: 980,                // 980 €/yr (>50% remote work - Retained for sole traders / toiminimi in 2026!)
+  PASSENGER_RATE_2027: 0.04,              // +0,04 €/km per extra business passenger (matkustajakorotus)
+  PASSENGER_RATE_2026: 0.04,
+  TRAILER_RATE_2027: 0.10,                // +0,10 €/km with work trailer (perävaunukorotus)
+  TRAILER_RATE_2026: 0.09,
+  HOME_OFFICE_TIER_1: 980,                // 980 €/yr (>50% remote work - retained for sole traders)
   HOME_OFFICE_TIER_2: 490,                // 490 €/yr (25% - 50% remote work)
-  HOME_OFFICE_TIER_3: 245,                // 245 €/yr (Occasional remote work)
-  STANDARD_VAT_RATE: 25.5,                // 25.5% (General VAT rate in Finland since 1.9.2024)
-  REDUCED_VAT_RATE_2026: 13.5,            // 13.5% (Food, restaurants, books, transport, accommodation from 1.1.2026)
-  NEWSPAPER_VAT_RATE: 10,                 // 10% (Subscribed newspapers & periodicals)
-  VAT_EXEMPTION_THRESHOLD: 20000,         // 20 000 € (Small business threshold / Vähäisen toiminnan alaraja 2026)
+  HOME_OFFICE_TIER_3: 245,                // 245 €/yr (occasional remote work)
+  STANDARD_VAT_RATE: 25.5,                // 25,5 % (General VAT rate in Finland since 1.9.2024)
+  REDUCED_VAT_RATE_2026: 13.5,            // 13,5 % (Food, restaurants, books, transport, accommodation since 1.1.2026)
+  NEWSPAPER_VAT_RATE: 10,                 // 10 % (Subscribed newspapers & periodicals)
+  VAT_EXEMPTION_THRESHOLD: 20000,         // 20 000 € (Small business threshold / vähäisen toiminnan raja)
   VAT_ANNUAL_FILING_THRESHOLD: 30000,     // 30 000 € (Threshold for calendar-year VAT returns)
   VAT_QUARTERLY_FILING_THRESHOLD: 100000, // 100 000 € (Threshold for quarterly VAT returns)
-  YEL_MANDATORY_THRESHOLD: 9423.09,       // 9 423,09 €/yr (Official statutory minimum annual YEL income 2026)
-  YEL_UNEMPLOYMENT_THRESHOLD_2026: 15481, // 15 481 €/yr (Statutory threshold for Yrittäjäkassa & Kela unemployment allowance)
-  YEL_BASE_RATE_2026: 24.4,               // 24.4% (Standard YEL rate; 22% discount for first 48 months = 19.032%)
-  ENTREPRENEURIAL_DEDUCTION_RATE: 0.05    // 5% Entrepreneur deduction (Yrittäjävähennys)
+  YEL_MANDATORY_THRESHOLD_2027: 9758.84,  // 9 758,84 €/yr (Statutory minimum annual YEL income 2027)
+  YEL_MANDATORY_THRESHOLD: 9758.84,       // Current default (2027)
+  YEL_UNEMPLOYMENT_THRESHOLD_2027: 16033, // 16 033 €/yr (Yrittäjäkassa & Kela threshold 2027)
+  YEL_UNEMPLOYMENT_THRESHOLD_2026: 15481, // 15 481 €/yr (2026)
+  YEL_BASE_RATE_2027: 24.4,               // 24,4 % uniform rate across all ages (22% discount first 48 mo)
+  YEL_BASE_RATE_2026: 24.4,
+  RELIEF_INTEREST_RATE_2027: 4.5,         // 4,5 % reduced late-payment interest (huojennettu viivästyskorko)
+  ENTREPRENEURIAL_DEDUCTION_RATE_2027: 0.055, // 5,5 % Entrepreneur deduction (yrittäjävähennys, from 2027)
+  ENTREPRENEURIAL_DEDUCTION_RATE: 0.055   // Current default (2027); use getTaxRatesForYear(year) for year-exact math
 };
 
 /**
- * Official working canonical URLs on Vero.fi and Finnish authorities
+ * Official verified canonical URLs on Vero.fi (English self-employed guidance where available)
  */
 export const VERO_LINKS = {
-  OMAVERO: 'https://www.vero.fi/omavero/',
-  OMAVERO_LOGIN: 'https://omavero.vero.fi',
+  OMAVERO: 'https://www.vero.fi/en/e-file/mytax/',
   PREPAYMENT_TAX: 'https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/tax-prepayment/',
+  ADDITIONAL_PREPAYMENT: 'https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/tax-prepayment/additional-prepayment/',
   VAT: 'https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/vat/',
   BUSINESS_TAX_RETURN_FORM_5: 'https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/taxation-of-self-employed-individuals/',
   FORM_5_GUIDE: 'https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/taxation-of-self-employed-individuals/instructions-for-filing/',
-  MILEAGE_DEDUCTION: 'https://www.vero.fi/en/individuals/deductions/travel-expenses/',
-  HOME_OFFICE_DEDUCTION: 'https://www.vero.fi/en/individuals/deductions/remote-working-and-deductions/',
+  ENTREPRENEUR_DEDUCTION: 'https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/taxation-of-self-employed-individuals/deductions/deduction-for-entrepreneurs/',
+  MILEAGE_DEDUCTION: 'https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/taxation-of-self-employed-individuals/deductions/vehicle-expenses/',
+  TEMPORARY_WORK_TRIPS: 'https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/taxation-of-self-employed-individuals/deductions/temporary-work-trips-and-the-additional-deduction/',
+  HOME_OFFICE_DEDUCTION: 'https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/taxation-of-self-employed-individuals/deductions/rent-of-a-workspace/',
   YEL_INSURANCE: 'https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/taxation-of-self-employed-individuals/deductions/pension-premiums-yel/'
 };
 
@@ -48,19 +166,19 @@ export interface VatRateOption {
   isStandard?: boolean;
 }
 
-export const OFFICIAL_VAT_RATES_2026: VatRateOption[] = [
+export const OFFICIAL_VAT_RATES: VatRateOption[] = [
   {
     rate: 25.5,
     label: '25.5 % - General VAT rate',
     categoryTag: 'Services, consulting, general goods',
-    description: 'General VAT rate in Finland (IT services, consulting, general sales)',
+    description: 'General VAT rate in Finland since 1.9.2024 (IT services, consulting, general sales)',
     isStandard: true
   },
   {
     rate: 13.5,
-    label: '13.5 % - Reduced VAT rate (2026)',
+    label: '13.5 % - Reduced VAT rate',
     categoryTag: 'Food, restaurants, books, transport, accommodation',
-    description: 'Effective 1.1.2026 for groceries, restaurant meals, books, passenger transport, and accommodation'
+    description: 'Effective 1.1.2026 (unchanged in 2027) for groceries, restaurant meals, books, passenger transport, and accommodation'
   },
   {
     rate: 10,
@@ -75,6 +193,8 @@ export const OFFICIAL_VAT_RATES_2026: VatRateOption[] = [
     description: 'VAT reverse charge B2B EU sales, export sales, and start-up grants'
   }
 ];
+
+export const OFFICIAL_VAT_RATES_2026 = OFFICIAL_VAT_RATES;
 
 export const veroTaxEngine = {
   /**
@@ -104,13 +224,14 @@ export const veroTaxEngine = {
    * Calculate Mileage deduction from all trip log entries for the year
    */
   getMileageDeductionTotal: (entries: MileageEntry[], year?: number): { totalKm: number; totalDeduction: number } => {
-    const targetYear = year || 2026;
+    const targetYear = year || DEFAULT_FINANCIAL_YEAR;
+    const rates = getTaxRatesForYear(targetYear);
     const filtered = entries.filter(e => veroTaxEngine.extractYear(e.date) === targetYear);
 
     const totalKm = filtered.reduce((sum, e) => sum + (e.kilometers || 0), 0);
     const totalDeduction = filtered.reduce((sum, e) => {
-      const baseRate = e.ratePerKm || (targetYear >= 2026 ? VERO_CONSTANTS.MILEAGE_RATE_2026 : VERO_CONSTANTS.MILEAGE_RATE_2025);
-      const passengerAdd = (e.passengers || 0) * VERO_CONSTANTS.PASSENGER_RATE_2026;
+      const baseRate = e.ratePerKm || rates.mileageRate;
+      const passengerAdd = (e.passengers || 0) * rates.passengerRate;
       return sum + ((e.kilometers || 0) * (baseRate + passengerAdd));
     }, 0);
 
@@ -118,7 +239,7 @@ export const veroTaxEngine = {
   },
 
   /**
-   * Unified Single Source of Truth for Finnish Sole Trader Accounting (Vero 2026)
+   * Unified Single Source of Truth for Finnish Sole Trader Accounting (year-aware: 2026 & 2027+)
    */
   calculateLedgerSummary: (
     invoices: Invoice[],
@@ -134,9 +255,10 @@ export const veroTaxEngine = {
       vatPeriod: 'year',
       personalTaxRate: 13.0,
       prepaymentTaxAssessed: 0,
-      financialYear: 2026
+      financialYear: DEFAULT_FINANCIAL_YEAR
     };
-    const financialYear = yearOverride || settings.financialYear || 2026;
+    const financialYear = yearOverride || settings.financialYear || DEFAULT_FINANCIAL_YEAR;
+    const yearRates = getTaxRatesForYear(financialYear);
 
     // 1. Filter entities by financial year (timezone-safe)
     const yearInvoices = invoices.filter(inv => veroTaxEngine.extractYear(inv.invoiceDate) === financialYear);
@@ -241,10 +363,10 @@ export const veroTaxEngine = {
     const homeOfficeDeduction = veroTaxEngine.getHomeOfficeAmount(homeOffice);
     const totalLisavahennykset = mileageDeduction + homeOfficeDeduction;
 
-    // 6. Business Results & 5% Entrepreneur deduction (Yrittäjävähennys, calculated automatically by Vero)
+    // 6. Business Results & Entrepreneur deduction (Yrittäjävähennys: 5 % in 2026, 5,5 % from 2027, calculated automatically by Vero)
     const operatingProfitNet = Math.max(0, totalNetIncome - totalDirectExpensesNet);
     const businessResult = Math.max(0, operatingProfitNet - totalLisavahennykset);
-    const yrittajaVahennys = businessResult > 0 ? businessResult * VERO_CONSTANTS.ENTREPRENEURIAL_DEDUCTION_RATE : 0;
+    const yrittajaVahennys = businessResult > 0 ? businessResult * yearRates.entrepreneurDeductionRate : 0;
     const taxableBusinessIncome = Math.max(0, businessResult - yrittajaVahennys);
 
     // 7. Value Added Tax (ALV)
@@ -330,7 +452,7 @@ export const veroTaxEngine = {
     settlements: SalesSettlement[],
     mileageEntries: MileageEntry[],
     homeOffice?: HomeOfficeDeduction,
-    year: number = 2026,
+    year: number = DEFAULT_FINANCIAL_YEAR,
     incomeMode: IncomeCalculationMode = 'all_issued'
   ): Form5Breakdown => {
     const summary = veroTaxEngine.calculateLedgerSummary(
@@ -383,9 +505,10 @@ export const veroTaxEngine = {
     estimatedIncomeTax: number
   ): TaxDeadline[] => {
     const deadlines: TaxDeadline[] = [];
+    const rates = getTaxRatesForYear(year);
 
-    // 1. Additional prepayment (Lisäennakko)
-    const lisaennakkoDue = `${year + 1}-01-15`;
+    // 1. Additional prepayment (Lisäennakko) - interest-free through last weekday of January
+    const lisaennakkoDue = getLastWeekdayOfJanuary(year + 1);
     deadlines.push({
       id: 'lisaennakko',
       title: `Additional Prepayment ${year} (Lisäennakko)`,
@@ -393,14 +516,14 @@ export const veroTaxEngine = {
       dueDate: lisaennakkoDue,
       type: 'income_tax',
       estimatedAmount: Math.max(0, estimatedIncomeTax - (settings.prepaymentTaxAssessed || 0)),
-      description: 'Request and pay an additional prepayment in MyTax (OmaVero) by January 15 to reduce back taxes (jäännösvero) and interest.',
+      description: `Request and pay an additional prepayment in MyTax (OmaVero) by the end of January (${lisaennakkoDue}) to avoid ${rates.reliefInterestRate.toString().replace('.', ',')} % reduced late-payment interest (huojennettu viivästyskorko) starting Feb 1.`,
       status: veroTaxEngine.resolveDeadlineStatus(lisaennakkoDue),
-      veroUrl: VERO_LINKS.PREPAYMENT_TAX
+      veroUrl: VERO_LINKS.ADDITIONAL_PREPAYMENT
     });
 
-    // 2. VAT return (Arvonlisäveroilmoitus)
+    // 2. VAT return (Arvonlisäveroilmoitus) - weekend dates shift to next business day (Monday)
     if (settings.vatPeriod === 'year') {
-      const due = `${year + 1}-02-28`;
+      const due = shiftWeekendToNextBusinessDay(`${year + 1}-02-28`);
       deadlines.push({
         id: 'vat_yearly',
         title: `VAT Return ${year} - Calendar Year`,
@@ -413,7 +536,7 @@ export const veroTaxEngine = {
         veroUrl: VERO_LINKS.VAT
       });
     } else if (settings.vatPeriod === 'quarter') {
-      const q4Due = `${year + 1}-02-12`;
+      const q4Due = shiftWeekendToNextBusinessDay(`${year + 1}-02-12`);
       deadlines.push({
         id: 'vat_quarterly',
         title: `VAT Return Q4 ${year} - Quarterly`,
@@ -426,7 +549,7 @@ export const veroTaxEngine = {
         veroUrl: VERO_LINKS.VAT
       });
     } else if (settings.vatPeriod === 'month') {
-      const mDue = `${year}-11-12`;
+      const mDue = getNextMonthlyVatDueDate(year);
       deadlines.push({
         id: 'vat_monthly',
         title: 'VAT Return - Monthly',
@@ -441,7 +564,7 @@ export const veroTaxEngine = {
     }
 
     // 3. Business tax return (Form 5 / Lomake 5)
-    const form5Due = `${year + 1}-04-01`;
+    const form5Due = shiftWeekendToNextBusinessDay(`${year + 1}-04-01`);
     deadlines.push({
       id: 'form5',
       title: `Business Tax Return Form 5 (${year})`,
@@ -461,7 +584,7 @@ export const veroTaxEngine = {
       finnishTitle: `YEL Insurance Review (${year} YEL-vakuutus)`,
       dueDate: yelDue,
       type: 'yel',
-      description: `Verify that your confirmed YEL income meets the statutory minimum (approx. €${VERO_CONSTANTS.YEL_MANDATORY_THRESHOLD.toLocaleString('fi-FI')}) and reflects your actual work input.`,
+      description: `Verify that your confirmed YEL income meets the statutory minimum (approx. €${rates.yelMandatoryThreshold.toLocaleString('fi-FI')}) and reflects your actual work input.`,
       status: veroTaxEngine.resolveDeadlineStatus(yelDue),
       veroUrl: VERO_LINKS.YEL_INSURANCE
     });

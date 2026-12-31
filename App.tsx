@@ -175,7 +175,7 @@ const App: React.FC = () => {
               <div className="ml-3 min-w-0">
                 <div className="flex items-center space-x-1.5">
                   <h1 className="text-lg font-bold text-slate-900 tracking-tight leading-none truncate">Flow</h1>
-                  <span className="text-xs font-bold text-[#003580] bg-[#EDF4FC] px-2 py-0.5 rounded-full shrink-0">2026</span>
+                  <span className="text-xs font-bold text-[#003580] bg-[#EDF4FC] px-2 py-0.5 rounded-full shrink-0">2027</span>
                 </div>
                 <p className="text-xs uppercase tracking-wider text-slate-500 font-semibold mt-1 truncate">Sole Trader Suite</p>
               </div>
@@ -248,7 +248,7 @@ const App: React.FC = () => {
                 {getTabTitle(activeTab)}
               </span>
               <span className="text-slate-300">·</span>
-              <span className="text-slate-600 font-semibold text-xs shrink-0">2026</span>
+              <span className="text-slate-600 font-semibold text-xs shrink-0">2027</span>
             </div>
             <span className="hidden sm:inline text-slate-300">·</span>
             <span className="hidden sm:inline text-[#003580] font-semibold text-xs truncate">Verohallinto Compliant</span>

@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { Form5Breakdown, TaxSettings } from '../types';
 import { formatFinnishCurrency, formatFinnishPercent } from '../services/formatUtils';
-import { VERO_LINKS, VERO_CONSTANTS } from '../services/veroTaxEngine';
+import { VERO_LINKS, getTaxRatesForYear } from '../services/veroTaxEngine';
 
 interface Form5AssistantModalProps {
   isOpen: boolean;
@@ -36,6 +36,9 @@ export const Form5AssistantModal: React.FC<Form5AssistantModalProps> = ({
   };
 
   const estimatedTax = form5.taxableBusinessIncome * (taxSettings.personalTaxRate / 100);
+  const yearRates = getTaxRatesForYear(financialYear);
+  const deductionPct = formatFinnishPercent(yearRates.entrepreneurDeductionRate * 100);
+  const taxableSharePct = formatFinnishPercent((1 - yearRates.entrepreneurDeductionRate) * 100);
 
   return (
     <div 
@@ -92,7 +95,7 @@ export const Form5AssistantModal: React.FC<Form5AssistantModalProps> = ({
               <span>How to file Form 5 in MyTax (OmaVero)</span>
             </div>
             <ol className="text-xs text-slate-700 space-y-1.5 list-decimal list-inside pl-0.5 leading-relaxed">
-              <li>Log in to <strong>MyTax</strong> at <a href={VERO_LINKS.OMAVERO} target="_blank" rel="noopener noreferrer" className="text-[#003580] font-semibold underline">vero.fi/mytax</a> using your online banking codes or Mobile Certificate.</li>
+              <li>Log in to <strong>MyTax</strong> at <a href={VERO_LINKS.OMAVERO} target="_blank" rel="noopener noreferrer" className="text-[#003580] font-semibold underline">vero.fi/en/e-file/mytax</a> using your online banking codes or Mobile Certificate.</li>
               <li>Under your business (toiminimi), open: <strong>Business tax return - Business operators and self-employed persons (Form 5)</strong>.</li>
               <li>Copy each calculated figure below into the matching named section in MyTax using the <strong>Copy</strong> buttons.</li>
               <li>Important: All amounts must be reported <strong>net of VAT (ALV 0 %)</strong> if you are registered for VAT.</li>
@@ -332,7 +335,7 @@ export const Form5AssistantModal: React.FC<Form5AssistantModalProps> = ({
                 <div className="bg-white p-3 rounded-xl border border-slate-200/60 flex justify-between items-center">
                   <div>
                     <span className="font-semibold text-slate-800 block text-xs">Driver's Log Kilometre Allowance</span>
-                    <span className="text-xs text-slate-500">0,55 €/km (2026 rate)</span>
+                    <span className="text-xs text-slate-500">{formatFinnishCurrency(yearRates.mileageRate)}/km ({financialYear} rate)</span>
                   </div>
                   <span className="font-mono font-bold text-slate-900 tabular-nums text-xs sm:text-sm">
                     {formatFinnishCurrency(form5.mileageDeduction)}
@@ -359,7 +362,7 @@ export const Form5AssistantModal: React.FC<Form5AssistantModalProps> = ({
                 4. Final Taxable Business Income
               </span>
               <span className="text-[10px] bg-slate-800 text-emerald-400 font-semibold px-2 py-0.5 rounded self-start sm:self-auto">
-                Automatic 5 % Entrepreneur Deduction
+                Automatic {deductionPct} Entrepreneur Deduction
               </span>
             </div>
 
@@ -372,14 +375,14 @@ export const Form5AssistantModal: React.FC<Form5AssistantModalProps> = ({
               </div>
 
               <div className="p-3 bg-slate-800/80 rounded-xl space-y-1">
-                <span className="text-[10px] text-emerald-300 block">Entrepreneur deduction 5 % (Yrittäjävähennys)</span>
+                <span className="text-[10px] text-emerald-300 block">Entrepreneur deduction {deductionPct} (Yrittäjävähennys)</span>
                 <span className="text-base font-bold font-mono tabular-nums text-emerald-400">
                   - {formatFinnishCurrency(form5.yrittajaVahennys)}
                 </span>
               </div>
 
               <div className="p-3 bg-slate-800/80 rounded-xl space-y-1 border border-emerald-500/30">
-                <span className="text-[10px] text-slate-300 font-semibold block">Taxable Business Income (95 %)</span>
+                <span className="text-[10px] text-slate-300 font-semibold block">Taxable Business Income ({taxableSharePct})</span>
                 <span className="text-base font-bold font-mono tabular-nums text-white">
                   {formatFinnishCurrency(form5.taxableBusinessIncome)}
                 </span>
@@ -389,7 +392,10 @@ export const Form5AssistantModal: React.FC<Form5AssistantModalProps> = ({
             <div className="p-3 bg-slate-800/50 rounded-xl text-xs text-slate-300 flex items-start space-x-2">
               <Info size={16} className="text-sky-400 shrink-0 mt-0.5" />
               <div className="leading-relaxed text-[11px] sm:text-xs">
-                <strong>Official Tax Administration rule:</strong> The Finnish Tax Administration (Verohallinto) calculates and applies the 5 % entrepreneur deduction (<em>yrittäjävähennys</em>) automatically on positive business income. Do not enter it manually on Form 5.
+                <strong>Official Tax Administration rule:</strong> The Finnish Tax Administration (Verohallinto) calculates and applies the {deductionPct} entrepreneur deduction (<em>yrittäjävähennys</em>) automatically on positive business income. Do not enter it manually on Form 5.{' '}
+                <a href={VERO_LINKS.ENTREPRENEUR_DEDUCTION} target="_blank" rel="noopener noreferrer" className="text-sky-300 underline hover:text-sky-200">
+                  Vero.fi guide
+                </a>
               </div>
             </div>
           </div>

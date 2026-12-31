@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { storageService } from '../services/storageService';
 import { receiptFileService } from '../services/receiptFileService';
-import { veroTaxEngine, VERO_CONSTANTS, VERO_LINKS } from '../services/veroTaxEngine';
+import { veroTaxEngine, getTaxRatesForYear, DEFAULT_FINANCIAL_YEAR, VERO_LINKS } from '../services/veroTaxEngine';
 import { calculateInvoiceItemTotals, calculateInvoiceTotals } from '../services/invoiceCalculations';
 import { generateInvoicePDF } from '../services/pdfService';
 import { PrepaymentGuideModal } from './PrepaymentGuideModal';
@@ -114,8 +114,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
     }
   }, [selectedItem]);
 
-  // Real-time Finnish Vero Tax & Accounting Engine 2026
-  const currentYear = taxSettings.financialYear || 2026;
+  // Real-time Finnish Vero Tax & Accounting Engine
+  const currentYear = taxSettings.financialYear || DEFAULT_FINANCIAL_YEAR;
+  const yearRates = getTaxRatesForYear(currentYear);
   const mileageEntries = storageService.getMileageEntries();
   const homeOffice = storageService.getHomeOfficeDeduction(currentYear);
 
@@ -237,7 +238,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           </div>
           <div className="min-w-0">
             <h1 className="text-base font-bold text-slate-900 tracking-tight truncate">Toiminimi Flow</h1>
-            <p className="text-[11px] text-slate-500 font-medium truncate">Tax Year 1.1.2026 - 31.12.2026 · Finnish Tax Administration</p>
+            <p className="text-[11px] text-slate-500 font-medium truncate">Tax Year 1.1.{currentYear} - 31.12.{currentYear} · Finnish Tax Administration</p>
           </div>
         </div>
 
@@ -371,7 +372,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div className="min-w-0">
             <span className="text-[10px] font-bold text-[#003580] uppercase tracking-wider block">
-              Tax Year 1.1.2026 - 31.12.2026 · Verohallinto Rules
+              Tax Year 1.1.{currentYear} - 31.12.{currentYear} · Verohallinto Rules
             </span>
             <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight truncate">Toiminimi Tax Safe</h2>
           </div>
@@ -636,7 +637,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-2 border-b border-slate-200/80 gap-1">
               <span className="font-bold text-slate-800 uppercase tracking-wider text-[11px] flex items-center space-x-1.5">
                 <span className="w-2 h-2 rounded-full bg-[#003580]"></span>
-                <span>Tax Safe Engine 2026 · Calculation Formula</span>
+                <span>Tax Safe Engine {currentYear} · Calculation Formula</span>
               </span>
               <span className="text-[11px] text-slate-500 font-mono">
                 Mode: {incomeMode === 'paid_only' ? 'Cash basis (Maksuperuste)' : 'Accrual basis (Suoriteperuste)'}
@@ -687,7 +688,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                   <span className="font-mono font-bold tabular-nums">- {formatFinnishCurrency(ledgerSummary.totalLisavahennykset)}</span>
                 </div>
                 <div className="flex justify-between text-emerald-700">
-                  <span>Automatic 5 % Entrepreneur deduction (Yrittäjävähennys):</span>
+                  <span>Automatic {formatFinnishPercent(yearRates.entrepreneurDeductionRate * 100)} Entrepreneur deduction (Yrittäjävähennys):</span>
                   <span className="font-mono font-bold tabular-nums">- {formatFinnishCurrency(ledgerSummary.yrittajaVahennys)}</span>
                 </div>
                 <div className="flex justify-between text-slate-800 font-bold pt-1.5 border-t border-slate-100">

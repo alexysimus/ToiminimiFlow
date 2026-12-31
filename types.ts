@@ -124,7 +124,7 @@ export interface TaxSettings {
   vatPeriod: 'year' | 'quarter' | 'month' | 'exempt';
   personalTaxRate: number; // e.g. 13.0 (%)
   prepaymentTaxAssessed: number; // Annual ennakkovero from Vero decision (eur)
-  financialYear: number; // e.g. 2026
+  financialYear: number; // e.g. 2027
   incomeMode?: IncomeCalculationMode; // 'all_issued' (accrual) or 'paid_only' (cash-basis)
   updatedAt?: string;
 }
@@ -136,7 +136,7 @@ export interface MileageEntry {
   kilometers: number;
   purpose: string; // Client meeting, deliveries, etc.
   passengers: number;
-  ratePerKm: number; // 0.55 for 2026, 0.59 for 2025
+  ratePerKm: number; // 0.58 for 2027, 0.55 for 2026, 0.59 for 2025
   createdAt: string;
   updatedAt?: string;
   deletedAt?: string | null;
@@ -184,7 +184,7 @@ export interface EntityDiffItem {
   entityType: 'invoice' | 'expense' | 'settlement' | 'mileage' | 'homeOffice' | 'customer' | 'business' | 'taxSettings';
   changeType: SnapshotChangeType;
   id: string;
-  title: string;           // e.g. "Invoice #2026-004 (Acme Oy)"
+  title: string;           // e.g. "Invoice #2027-004 (Acme Oy)"
   subtitle?: string;       // e.g. "1 255,00 € · PAID"
   amountDelta?: number;    // Gross euro delta if applicable
 }
@@ -247,8 +247,8 @@ export interface Form5Breakdown {
   homeOfficeDeduction: number;// Additional deductions: home office (Työhuonevähennys)
   totalLisavahennykset: number; // Total additional deductions
   businessResult: number;     // Business result before entrepreneur deduction (Liiketulos ennen yrittäjävähennystä)
-  yrittajaVahennys: number;   // 5% entrepreneur deduction (Yrittäjävähennys, calculated automatically by Vero)
-  taxableBusinessIncome: number; // 95% of positive business result
+  yrittajaVahennys: number;   // Entrepreneur deduction (Yrittäjävähennys: 5.5% from 2027, 5% in 2026)
+  taxableBusinessIncome: number; // Business result after entrepreneur deduction (94.5% from 2027, 95% in 2026)
 }
 
 export interface LedgerSummary2026 {
@@ -280,8 +280,8 @@ export interface LedgerSummary2026 {
   // Profit & Tax Base
   operatingProfitNet: number;       // totalNetIncome - totalDirectExpensesNet
   businessResult: number;           // max(0, operatingProfitNet - totalLisavahennykset)
-  yrittajaVahennys: number;         // 5% entrepreneur deduction (Yrittäjävähennys)
-  taxableBusinessIncome: number;    // 95% of positive businessResult
+  yrittajaVahennys: number;         // Entrepreneur deduction (Yrittäjävähennys: 5.5% from 2027, 5% in 2026)
+  taxableBusinessIncome: number;    // Business result after entrepreneur deduction (94.5% from 2027, 95% in 2026)
   
   // Value Added Tax (ALV-tase)
   vatCollected: number;             // Suoritettava ALV

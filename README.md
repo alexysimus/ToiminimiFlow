@@ -6,12 +6,12 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![React 19](https://img.shields.io/badge/React-19.2-61dafb.svg)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178c6.svg)](https://www.typescriptlang.org/)
-[![Vite](https://img.shields.io/badge/Vite-6.2-646cff.svg)](https://vitejs.dev/)
-[![Tax Year](https://img.shields.io/badge/Vero%20Compliance-2026%20Statutes-003580.svg)](https://www.vero.fi)
+[![Vite](https://img.shields.io/badge/Vite-6.4-646cff.svg)](https://vite.dev/)
+[![Tax Year](https://img.shields.io/badge/Vero%20Compliance-2027%20Statutes-003580.svg)](https://www.vero.fi)
 
 **A 100% free, open-source single-entry bookkeeping (*maksuperusteinen yhdenkertainen kirjanpito*) and invoicing suite built specifically for Finnish sole traders (*toiminimiyrittäjät / yksityiset elinkeinonharjoittajat*).**
 
-[Features](#-key-features) • [Local-First Privacy](#-local-first-privacy-architecture) • [Architecture Guide](docs/ARCHITECTURE.md) • [Design System (Apple HIG)](docs/DESIGN_SYSTEM.md) • [2026 Tax Engine](docs/FINNISH_TAX_ENGINE.md) • [Security Policy](docs/SECURITY.md) • [Contributing](CONTRIBUTING.md)
+[Features](#-key-features) • [Local-First Privacy](#-local-first-privacy-architecture) • [Architecture Guide](docs/ARCHITECTURE.md) • [Design System (Apple HIG)](docs/DESIGN_SYSTEM.md) • [2027 Tax Engine](docs/FINNISH_TAX_ENGINE.md) • [Security Policy](docs/SECURITY.md) • [Contributing](CONTRIBUTING.md)
 
 </div>
 
@@ -26,7 +26,7 @@ Finland has over 240,000 registered sole traders. Most freelancers, IT consultan
 | **Percentage Platforms** | OP Kevytyrittäjä | **5% of turnover** | Costs €1,000–€3,000+/year; locks you into one bank. | **€0/month**. Keep 100% of what you bill; use any bank. |
 | **SaaS Light Accounting** | UKKO Toiminimi, Holvi Zen | **€15 – €95 / month** | Hidden fees for mileage logs and depreciation. | **100% Free & Open Source**. No monthly subscriptions. |
 | **Accounting Agencies** | Tilitoimistot | **€100 – €250 / month** | Overkill for consultants with 5–30 monthly transactions. | Guided, self-serve single-entry cash-basis ledger. |
-| **DIY Spreadsheets** | Excel / Google Sheets | **Free** | Anxiety over OmaVero box numbers and 5% tax deduction. | **Spreadsheet-level privacy with accountant-level tax guidance.** |
+| **DIY Spreadsheets** | Excel / Google Sheets | **Free** | Anxiety over OmaVero box numbers and entrepreneur deduction. | **Spreadsheet-level privacy with accountant-level tax guidance.** |
 
 ---
 
@@ -62,11 +62,11 @@ Toiminimi Flow is **100% local-first with zero backend, zero accounts, and zero 
     - **Materials and supplies** (*Aineet ja tarvikkeet*)
     - **Other deductible expenses** (*Muut vähennyskelpoiset kulut*, including payment gateway fees)
     - **Additional deductions** (*Lisävähennykset* - Mileage & Home Office)
-    - **5% Entrepreneur deduction (*Yrittäjävähennys*)**: Calculated automatically by the Finnish Tax Administration (Vero) from positive business profit!
+    - **Entrepreneur deduction (*Yrittäjävähennys*)**: Calculated automatically by the Finnish Tax Administration (Vero) from positive business profit (**5.5 %** from 2027; **5 %** in 2026)!
   - 1-click clipboard copy buttons with Finnish comma decimal notation for pasting directly into MyTax (*OmaVero*).
 - **Driver's Log (*Ajopäiväkirja*)**:
   - Log business travel in personal vehicles (date, route, kilometers, purpose, passengers).
-  - Automatically computes Form 5 additional deductions using statutory 2026 rates (**€0.55 / km** + **€0.04 / passenger**).
+  - Automatically computes Form 5 additional deductions using statutory 2027 rates (**€0.58 / km** + **€0.04 / passenger**; 2026: **€0.55 / km**).
 - **Home Office Deduction (*Työhuonevähennys*)**:
   - Toggle between statutory standard deduction tiers (Tier 1: €980 for >50% remote work; Tier 2: €490 for 25–50%; Tier 3: €245 for occasional) or actual expenses.
 - **Merchant & POS Settlements**:
@@ -97,23 +97,25 @@ Toiminimi Flow is **100% local-first with zero backend, zero accounts, and zero 
 
 ---
 
-## 🏛️ 2026 Finnish Tax Compliance Engine
+## 🏛️ 2027 Finnish Tax Compliance Engine
 
-All tax parameters are centralized in [`services/veroTaxEngine.ts`](services/veroTaxEngine.ts) reflecting current Verohallinto statutes:
+All tax parameters are centralized in [`services/veroTaxEngine.ts`](services/veroTaxEngine.ts) via `getTaxRatesForYear(year)` reflecting official Verohallinto, ETK, and Kela statutes (preserving 2026 rates for closing returns):
 
 ```typescript
 export const VERO_CONSTANTS = {
-  MILEAGE_RATE_2026: 0.55,                    // €/km in 2026
-  PASSENGER_RATE_2026: 0.04,                  // €/km per extra passenger
+  MILEAGE_RATE_2027: 0.58,                    // €/km in 2027 (2026: 0.55)
+  PASSENGER_RATE_2027: 0.04,                  // €/km per extra passenger
+  TRAILER_RATE_2027: 0.10,                    // €/km with work trailer (2026: 0.09)
   HOME_OFFICE_TIER_1: 980,                    // Over 50% home working days
   HOME_OFFICE_TIER_2: 490,                    // 25% - 50% home working days
   HOME_OFFICE_TIER_3: 245,                    // Occasional remote work
   STANDARD_VAT_RATE: 25.5,                    // General VAT rate in Finland (since 1.9.2024)
-  REDUCED_VAT_RATE_2026: 13.5,                // 2026 reduced VAT
+  REDUCED_VAT_RATE_2026: 13.5,                // Reduced VAT (unchanged in 2027)
   VAT_EXEMPTION_THRESHOLD: 20000,             // Small business threshold (€20,000)
-  YEL_MANDATORY_THRESHOLD: 9423.09,           // 2026 statutory minimum annual YEL income
-  UNEMPLOYMENT_SECURITY_THRESHOLD_2026: 15481,// 2026 Kela / Yrittäjäkassa threshold
-  ENTREPRENEURIAL_DEDUCTION_RATE: 0.05        // 5% Entrepreneur deduction (Yrittäjävähennys)
+  YEL_MANDATORY_THRESHOLD_2027: 9758.84,      // 2027 statutory minimum annual YEL income (2026: 9423.09)
+  YEL_UNEMPLOYMENT_THRESHOLD_2027: 16033,     // 2027 Yrittäjäkassa / Kela threshold (2026: 15481)
+  YEL_BASE_RATE_2027: 24.4,                   // Uniform across all ages (22% discount first 48 mo)
+  ENTREPRENEURIAL_DEDUCTION_RATE_2027: 0.055  // 5.5% Entrepreneur deduction from 2027 (2026: 5%)
 };
 ```
 

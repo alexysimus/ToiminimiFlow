@@ -1,4 +1,4 @@
-# Finnish Tax Engine & Verohallinto Compliance (2026)
+# Finnish Tax Engine & Verohallinto Compliance (2026–2027)
 ## Project: Toiminimi Flow
 
 ---
@@ -9,7 +9,7 @@ Toiminimi Flow is tailored for Finnish individual sole proprietors (*toiminimi /
 1. **The Accounting Act (*Kirjanpitolaki 1336/1997*)**: Chapter 7 permits natural persons to maintain single-entry cash-basis bookkeeping (*maksuperusteinen yhdenkertainen kirjanpito*).
 2. **The Business Tax Act (*Laki elinkeinotulon verottamisesta / EVL 360/1968*)**: Governs taxable business turnover, deductible expenses, and depreciation.
 3. **The Value Added Tax Act (*Arvonlisäverolaki / AVL 1501/1993*)**: Governs sales tax collection, deductible input VAT, and filing thresholds.
-4. **Verohallinto 2026 Decisions**: Annual statutory allowances for travel expenses and home office deductions.
+4. **Verohallinto 2026–2027 Decisions**: Annual statutory allowances for travel expenses (23.10.2026 decision for 2027) and home office deductions.
 5. **Self-Employed Persons' Pensions Act (*Yrittäjän eläkelaki / YEL 1272/2006*)**: Governs statutory pension, social security insurance, and Kela unemployment thresholds.
 
 All statutory constants and calculation methods are codified in [`services/veroTaxEngine.ts`](../services/veroTaxEngine.ts).
@@ -38,12 +38,12 @@ Grants and subsidies (Starttiraha - ALV 0 %)                    Other deductible
                 Total Income - Total Direct & Additional Deductions
                                        │
                                        ▼
-             [AUTOMATIC 5 % ENTREPRENEUR DEDUCTION (YRITTÄJÄVÄHENNYS)]
-              Calculated automatically by Vero (not entered manually)
+             [AUTOMATIC ENTREPRENEUR DEDUCTION (YRITTÄJÄVÄHENNYS)]
+              Calculated automatically by Vero (5,5 % from 2027; 5 % in 2026)
                                        │
                                        ▼
                         [TAXABLE BUSINESS INCOME]
-                    95 % of positive business income
+                    94,5 % (2027) / 95 % (2026) of positive profit
 ```
 
 ### Form 5 Section Specification
@@ -57,7 +57,7 @@ Grants and subsidies (Starttiraha - ALV 0 %)                    Other deductible
 | **Materials and supplies** | *Aineet ja tarvikkeet* | `ExpenseCategory.MATERIALS` | Physical goods and supplies used in trade. |
 | **Other deductible expenses** | *Muut vähennyskelpoiset kulut* | Software, Phone, Internet, YEL, Marketing, Travel, Bank/POS fees | All general deductible business overhead. |
 | **Additional deductions** | *Lisävähennykset* | Driver's log (*ajopäiväkirja*) + Workspace deduction (*työhuonevähennys*) | Temporary business trips & workspace deductions. |
-| **Entrepreneur deduction** | *Yrittäjävähennys* | `businessResult * 0.05` | **5 % deduction** calculated automatically by Vero on positive business income. |
+| **Entrepreneur deduction** | *Yrittäjävähennys* | `businessResult * yearRates.entrepreneurDeductionRate` | **5,5 %** from 2027 (**5 %** in 2026), calculated automatically by Vero on positive business income. |
 
 ---
 
@@ -82,11 +82,12 @@ Finland operates with updated VAT statutes:
 | **10.0 %** | Reduced VAT rate (*alennettu verokanta*) | Newspapers and subscribed periodicals. |
 | **0.0 %** | Zero rate / Tax-exempt | EU B2B reverse charge (*käännetty verovelvollisuus*), exports, start-up grant (*starttiraha*). |
 
-- **VAT Exemption Threshold**: Annual turnover under **€20,000 / year** qualifies for small business VAT exemption.
-- **VAT Return Filing Deadlines**:
-  - Annual: February 28 of following year (for turnover < €30,000).
+- **VAT Exemption Threshold**: Annual turnover under **€20,000 / year** qualifies for small business VAT exemption (*vähäinen toiminta*; unchanged in 2027). The former €30,000 lower-limit relief (*alarajahuojennus*) was abolished 1.1.2025 (last retroactive claims for 2024 periods expire **31.12.2027**).
+- **VAT Return Filing Deadlines** (weekend dates shift to the next business day):
+  - Annual: End of February of following year for turnover < €30,000 (**Monday, 1.3.2027** for 2026, because 28.2.2027 is a Sunday).
   - Quarterly: 12th of the second month after quarter end (May 12, Aug 12, Nov 12, Feb 12).
   - Monthly: 12th of the second month.
+- **Additional Prepayment (*Lisäennakko*)**: Interest-free through the last weekday of January (**29.1.2027** for tax year 2026). Reduced late-payment interest (*huojennettu viivästyskorko*) is **4,5 %** in both 2026 and 2027.
 
 ---
 
@@ -94,14 +95,15 @@ Finland operates with updated VAT statutes:
 
 ### Kilometre Allowance & Driver's Log (*Kilometrikorvaus / Ajopäiväkirja*)
 - When using a private car for business trips (client visits, deliveries):
-  - **2026 Base Rate**: **€0.55 / km** (2025: €0.59 / km).
-  - **Passenger Allowance**: **+€0.04 / km** per additional business-related passenger.
-  - **Trailer Allowance**: **+€0.09 / km** when towing heavy equipment/trailer.
+  - **2027 Base Rate**: **€0.58 / km** (2026: €0.55 / km, 2025: €0.59 / km).
+  - **Passenger Allowance**: **+€0.04 / km** per additional business-related passenger (2026 & 2027).
+  - **Trailer Allowance**: **+€0.10 / km** in 2027 (2026: +€0.09 / km) when towing heavy equipment/trailer.
+  - **Per Diem Reference (2027)**: Full domestic >10 h **€55.00** (2026: €54.00), part >6 h **€25.00**, meal allowance **€13.75** (2026: €13.50).
 - Commuting between home and a permanent primary office is personal travel (claimed on personal tax return, not Form 5). Trips from a home office directly to client locations or project sites are 100% deductible business trips!
 
 ### Workspace Deduction (*Työhuonevähennys*)
 > [!IMPORTANT]
-> **2026 Legal Statute Preservation**: While wage earners (*palkansaajat*) can no longer claim the formula workspace deduction as of 1.1.2026, **self-employed business operators (*liikkeen- ja ammatinharjoittajat*) retain the right to claim formula workspace deductions on Form 5**.
+> **2026–2027 Legal Statute Preservation**: While wage earners (*palkansaajat*) can no longer claim the formula workspace deduction as of 1.1.2026, **self-employed business operators (*liikkeen- ja ammatinharjoittajat*) retain the right to claim formula workspace deductions on Form 5** (confirmed effective 1.1.2027 onwards).
 
 - **Tier 1 (€980 / year)**: Working remotely from home more than 50% of working days.
 - **Tier 2 (€490 / year)**: Working remotely from home 25% to 50% of working days.
@@ -109,13 +111,15 @@ Finland operates with updated VAT statutes:
 
 ---
 
-## 6. Self-Employed Pension Insurance (YEL 2026)
+## 6. Self-Employed Pension Insurance (YEL 2027)
 
-- **Mandatory YEL Threshold (2026)**: Confirmed work income exceeding **€9,423.09 / year** (~€785.26 / month) for entrepreneurial activities exceeding 4 months.
-- **Unemployment Security Threshold (2026)**: Confirmed work income exceeding **€15,481 / year** for Yrittäjäkassa / Kela earnings-related coverage.
+- **Mandatory YEL Threshold (2027)**: Confirmed work income exceeding **€9,758.84 / year** (~€813.24 / month; 2026: €9,423.09 / year) for entrepreneurial activities exceeding 4 months.
+- **Unemployment Security Threshold (2027)**: Confirmed work income exceeding **€16,033 / year** (2026: €15,481 / year) for Yrittäjäkassa / Kela earnings-related coverage.
 - **Statutory Contribution Rates**:
-  - Base rate: **24.4%** for ages 18–52 and 63–69 (or **25.9%** for ages 53–62).
+  - Uniform base rate: **24.4%** across **all age groups** (the older transitional 53–62 higher rate no longer applies).
   - First-time entrepreneurs receive a **22% statutory discount** for the initial 48 months (effective base rate ~**19.03%**).
+- **Voluntary Private Pension Note (1.1.2027)**: Payments into voluntary private pension insurance (*vapaaehtoinen eläkevakuutus*) or PS contracts are **no longer tax-deductible** starting 1.1.2027.
+- **Corporate Tax Clarification**: The 18% corporate tax rate and 25-year loss carry-forward starting in 2027 apply **only to limited companies (*osakeyhtiö / Oy*)**, not sole traders (*toiminimi*), who stay on progressive personal income tax with a 10-year loss carry-forward.
 - **Tax Deductibility**: 100% deductible as an operating expense on Form 5 (Other deductible expenses) or individual tax return (Form 1A).
 
 ---
@@ -130,7 +134,7 @@ $$\text{Net Operating Profit} = \text{Total Net Inflows} - \text{Total Direct Ne
 
 $$\text{Business Result} = \max(0, \text{Net Operating Profit} - \text{Additional Deductions})$$
 
-$$\text{Taxable Business Income} = \text{Business Result} \times 0.95 \quad \text{(after 5\% Entrepreneur Deduction)}$$
+$$\text{Taxable Business Income} = \text{Business Result} \times (1 - r_{\text{ent}}) \quad \text{(}r_{\text{ent}} = 5.5\%\text{ from 2027, }5\%\text{ in 2026)}$$
 
 $$\text{Estimated Prepayments} = \text{Taxable Business Income} \times \left(\frac{\text{Personal Tax Rate}}{100}\right)$$
 

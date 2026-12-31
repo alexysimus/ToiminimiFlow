@@ -6,7 +6,7 @@ import {
   Download, Bell
 } from 'lucide-react';
 import { storageService } from '../services/storageService';
-import { veroTaxEngine, VERO_LINKS, VERO_CONSTANTS } from '../services/veroTaxEngine';
+import { veroTaxEngine, VERO_LINKS, DEFAULT_FINANCIAL_YEAR } from '../services/veroTaxEngine';
 import { PrepaymentGuideModal } from './PrepaymentGuideModal';
 import { Form5AssistantModal } from './Form5AssistantModal';
 import { calendarService } from '../services/calendarService';
@@ -34,7 +34,7 @@ export const TaxCenter: React.FC = () => {
   const [tempRate, setTempRate] = useState<string>(taxSettings.personalTaxRate.toString());
   const [calendarDownloaded, setCalendarDownloaded] = useState(false);
 
-  const currentYear = taxSettings.financialYear || 2026;
+  const currentYear = taxSettings.financialYear || DEFAULT_FINANCIAL_YEAR;
 
   useEffect(() => {
     refreshData();
@@ -51,7 +51,7 @@ export const TaxCenter: React.FC = () => {
     setTempRate(settings.personalTaxRate.toString());
   };
 
-  // Real-time Finnish Vero Tax & Accounting Engine 2026
+  // Real-time Finnish Vero Tax & Accounting Engine
   const ledgerSummary = veroTaxEngine.calculateLedgerSummary(
     invoices,
     expenses,
@@ -112,7 +112,7 @@ export const TaxCenter: React.FC = () => {
         <div className="space-y-1 min-w-0">
           <div className="flex items-center space-x-2">
             <span className="text-[10px] font-bold text-[#003580] bg-[#EDF4FC] px-2 py-0.5 rounded uppercase tracking-wider">
-              Finnish Tax Administration (Vero) Compliant · 2026
+              Finnish Tax Administration (Vero) Compliant · {currentYear}
             </span>
           </div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight truncate">
@@ -436,7 +436,7 @@ export const TaxCenter: React.FC = () => {
           className="p-4 sm:p-5 bg-white border border-slate-200/80 rounded-2xl shadow-xs hover:border-[#003580] transition group space-y-1.5 block min-w-0"
         >
           <div className="flex items-center justify-between text-[#003580]">
-            <span className="font-bold text-xs sm:text-sm truncate">VAT Rates 2026</span>
+            <span className="font-bold text-xs sm:text-sm truncate">VAT Rates (ALV)</span>
             <ExternalLink size={15} className="group-hover:translate-x-0.5 transition shrink-0" />
           </div>
           <p className="text-[11px] sm:text-xs text-slate-500 leading-relaxed">
@@ -458,6 +458,14 @@ export const TaxCenter: React.FC = () => {
             How to apply for or adjust your advance income tax when your earnings fluctuate.
           </p>
         </a>
+      </div>
+
+      {/* 2027 Statutory Highlights */}
+      <div className="p-4 bg-[#EDF4FC]/80 border border-[#BFDBFE] rounded-2xl text-xs text-slate-700 leading-relaxed space-y-1">
+        <strong className="text-[#003580] block">Key 2027 notes for Finnish sole traders (toiminimi)</strong>
+        <p>
+          Entrepreneur deduction (<em>yrittäjävähennys</em>) rises from 5 % (2026) to <strong>5,5 %</strong> (2027), mileage allowance to <strong>0,58 €/km</strong>, and YEL minimum to <strong>9 758,84 €/yr</strong>. Voluntary private pension / PS contracts are no longer tax-deductible starting 1.1.2027. Note: the 18 % corporate tax rate and 25-year loss carry-forward apply only to limited companies (<em>osakeyhtiö</em>), not sole traders (still progressive personal tax and 10-year losses).
+        </p>
       </div>
 
       {/* Guide Modal */}

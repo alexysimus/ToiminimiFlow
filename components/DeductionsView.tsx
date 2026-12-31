@@ -4,14 +4,15 @@ import {
   Info, Check, AlertCircle, HelpCircle, ArrowRight 
 } from 'lucide-react';
 import { storageService } from '../services/storageService';
-import { VERO_CONSTANTS, VERO_LINKS, veroTaxEngine } from '../services/veroTaxEngine';
+import { VERO_CONSTANTS, VERO_LINKS, veroTaxEngine, getTaxRatesForYear, DEFAULT_FINANCIAL_YEAR } from '../services/veroTaxEngine';
 import { 
   formatFinnishCurrency, formatFinnishDate, formatFinnishPercent, formatFinnishNumber, parseFinnishNumber 
 } from '../services/formatUtils';
 import { MileageEntry, HomeOfficeDeduction } from '../types';
 
 export const DeductionsView: React.FC = () => {
-  const currentYear = 2026;
+  const currentYear = storageService.getTaxSettings().financialYear || DEFAULT_FINANCIAL_YEAR;
+  const yearRates = getTaxRatesForYear(currentYear);
   const [mileageEntries, setMileageEntries] = useState<MileageEntry[]>([]);
   const [homeOffice, setHomeOffice] = useState<HomeOfficeDeduction>(storageService.getHomeOfficeDeduction(currentYear));
   
@@ -47,7 +48,7 @@ export const DeductionsView: React.FC = () => {
       kilometers: kmNum,
       purpose: purpose.trim() || 'Client meeting / business travel',
       passengers,
-      ratePerKm: VERO_CONSTANTS.MILEAGE_RATE_2026,
+      ratePerKm: getTaxRatesForYear(veroTaxEngine.extractYear(date)).mileageRate,
       createdAt: new Date().toISOString()
     };
 
@@ -122,7 +123,7 @@ export const DeductionsView: React.FC = () => {
             {formatFinnishCurrency(totalDeduction)}
           </div>
           <p className="text-xs text-slate-500 truncate">
-            €0.55/km (Vero 2026 statutory rate)
+            {formatFinnishCurrency(yearRates.mileageRate)}/km (Vero {currentYear} statutory rate)
           </p>
         </div>
 
@@ -281,7 +282,8 @@ export const DeductionsView: React.FC = () => {
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {mileageEntries.map(trip => {
-                        const tripDeduction = trip.kilometers * ((trip.ratePerKm || VERO_CONSTANTS.MILEAGE_RATE_2026) + (trip.passengers || 0) * VERO_CONSTANTS.PASSENGER_RATE_2026);
+                        const tripRates = getTaxRatesForYear(veroTaxEngine.extractYear(trip.date));
+const tripDeduction = trip.kilometers * ((trip.ratePerKm || tripRates.mileageRate) + (trip.passengers || 0) * tripRates.passengerRate);
                         return (
                           <tr key={trip.id} className="hover:bg-slate-50 transition">
                             <td className="py-3 px-3 font-mono text-slate-600 whitespace-nowrap">
@@ -313,7 +315,8 @@ export const DeductionsView: React.FC = () => {
                 {/* Mobile Grouped Inset Cards View */}
                 <div className="block md:hidden divide-y divide-slate-100">
                   {mileageEntries.map(trip => {
-                    const tripDeduction = trip.kilometers * ((trip.ratePerKm || VERO_CONSTANTS.MILEAGE_RATE_2026) + (trip.passengers || 0) * VERO_CONSTANTS.PASSENGER_RATE_2026);
+                    const tripRates = getTaxRatesForYear(veroTaxEngine.extractYear(trip.date));
+const tripDeduction = trip.kilometers * ((trip.ratePerKm || tripRates.mileageRate) + (trip.passengers || 0) * tripRates.passengerRate);
                     return (
                       <div key={trip.id} className="py-3.5 space-y-2">
                         <div className="flex items-center justify-between min-w-0">
@@ -354,7 +357,7 @@ export const DeductionsView: React.FC = () => {
             <div>
               <h3 className="font-bold text-slate-900 text-sm sm:text-base flex items-center space-x-2">
                 <Home className="text-[#003580]" size={18} />
-                <span>Workspace Deduction - Formula Amounts 2026</span>
+                <span>Workspace Deduction - Formula Amounts {currentYear}</span>
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
                 Self-employed sole traders can claim a formula workspace deduction (<em>työhuonevähennys</em>) on Form 5 without itemizing electricity, rent, or heating receipts.
@@ -371,11 +374,11 @@ export const DeductionsView: React.FC = () => {
             </a>
           </div>
 
-          {/* 2026 Statute Protection Advisory */}
+          {/* Statute Protection Advisory */}
           <div className="p-3.5 bg-blue-50/70 border border-blue-200/70 rounded-xl flex items-start space-x-2.5 text-xs text-blue-900">
             <Info size={16} className="text-[#003580] shrink-0 mt-0.5" />
             <p className="leading-relaxed">
-              <strong>Statute note for 2026:</strong> While wage earners (<em>palkansaajat</em>) can no longer claim the formula workspace deduction as of 1.1.2026, self-employed business operators (<em>liikkeen- ja ammatinharjoittajat</em>) retain the right to deduct workspace expenses on Business Tax Return <strong>Form 5</strong>.
+              <strong>Statute note ({currentYear}):</strong> While wage earners (<em>palkansaajat</em>) can no longer claim the formula workspace deduction as of 1.1.2026, self-employed business operators (<em>liikkeen- ja ammatinharjoittajat</em>) retain the right to deduct workspace expenses on Business Tax Return <strong>Form 5</strong> (confirmed for 2027).
             </p>
           </div>
 
@@ -463,7 +466,7 @@ export const DeductionsView: React.FC = () => {
             <div className="flex items-center space-x-2">
               <Shield className="text-[#003580]" size={20} />
               <h3 className="font-bold text-slate-900 text-sm sm:text-base">
-                Self-Employed Persons' Pension Insurance (YEL 2026)
+                Self-Employed Persons' Pension Insurance (YEL {currentYear})
               </h3>
             </div>
             <a
@@ -480,22 +483,22 @@ export const DeductionsView: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl space-y-1">
               <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
-                Statutory YEL Minimum (2026)
+                Statutory YEL Minimum ({currentYear})
               </span>
               <div className="text-xl font-bold font-mono text-slate-900 tabular-nums">
-                {formatFinnishCurrency(VERO_CONSTANTS.YEL_MANDATORY_THRESHOLD)} <span className="text-xs font-normal text-slate-500">/ yr</span>
+                {formatFinnishCurrency(yearRates.yelMandatoryThreshold)} <span className="text-xs font-normal text-slate-500">/ yr</span>
               </div>
               <p className="text-[11px] text-slate-500">
-                ~{formatFinnishCurrency(VERO_CONSTANTS.YEL_MANDATORY_THRESHOLD / 12)} / month confirmed income threshold. Mandatory if active over 4 months.
+                ~{formatFinnishCurrency(yearRates.yelMandatoryThreshold / 12)} / month confirmed income threshold. Mandatory if active over 4 months.
               </p>
             </div>
 
             <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl space-y-1">
               <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
-                Unemployment Security Threshold (2026)
+                Unemployment Security Threshold ({currentYear})
               </span>
               <div className="text-xl font-bold font-mono text-slate-900 tabular-nums">
-                {formatFinnishCurrency(VERO_CONSTANTS.YEL_UNEMPLOYMENT_THRESHOLD_2026)} <span className="text-xs font-normal text-slate-500">/ yr</span>
+                {formatFinnishCurrency(yearRates.yelUnemploymentThreshold)} <span className="text-xs font-normal text-slate-500">/ yr</span>
               </div>
               <p className="text-[11px] text-slate-500">
                 Minimum confirmed work income required to qualify for Yrittäjäkassa and Kela earnings-related unemployment security.
@@ -505,7 +508,7 @@ export const DeductionsView: React.FC = () => {
 
           <div className="space-y-2 text-xs text-slate-600 leading-relaxed pt-1">
             <p>
-              <strong>Contribution rates:</strong> The standard YEL contribution rate is <strong>24.4%</strong> for entrepreneurs aged 18–52 and 63–69 (or <strong>25.9%</strong> for ages 53–62). New entrepreneurs receive a statutory <strong>22% discount</strong> for the first 48 months (bringing the effective rate to ~<strong>19.03%</strong>).
+              <strong>Contribution rates:</strong> The standard YEL contribution rate is <strong>{formatFinnishPercent(yearRates.yelBaseRate)}</strong> across all age groups (the older 53-62 higher tier no longer applies). New entrepreneurs receive a statutory <strong>22 % discount</strong> for the first 48 months (bringing the effective rate to ~<strong>19,03 %</strong>).
             </p>
             <p>
               <strong>Tax deductibility:</strong> YEL premiums are 100% tax-deductible. Deduct them as other deductible expenses on <strong>Form 5</strong> if paid from your business account, or on your personal tax return if paid privately.

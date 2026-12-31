@@ -117,7 +117,7 @@ export const SalesSettlementModal: React.FC<SalesSettlementModalProps> = ({
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1">Applicable VAT Rate (2026)</label>
+          <label className="block text-xs font-semibold text-slate-700 mb-1">Applicable VAT Rate (ALV)</label>
           <div className="grid grid-cols-4 gap-2">
             {[25.5, 13.5, 10, 0].map(rate => (
               <button

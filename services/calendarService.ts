@@ -8,7 +8,7 @@ export const calendarService = {
   /**
    * Generates and triggers download of an .ics file containing sole trader tax deadlines.
    */
-  exportTaxCalendar: (deadlines: TaxDeadline[], financialYear: number = 2026): void => {
+  exportTaxCalendar: (deadlines: TaxDeadline[], financialYear: number = Math.max(2027, new Date().getFullYear())): void => {
     const eventsIcs = deadlines.map(dl => {
       // Due dates are in YYYY-MM-DD format
       const [year, month, day] = dl.dueDate.split('-');
@@ -22,7 +22,7 @@ export const calendarService = {
       const endDateStr = `${endYear}${endMonth}${endDay}`;
 
       const summary = `Tax Deadline: ${dl.title}`;
-      const description = `${dl.description}\\n\\nEstimated tax: ${dl.estimatedAmount ? dl.estimatedAmount.toFixed(2) + ' EUR' : 'Check in MyTax'}\\nOfficial guide: ${dl.veroUrl}\\nMyTax (OmaVero): https://www.vero.fi/omavero/`;
+      const description = `${dl.description}\\n\\nEstimated tax: ${dl.estimatedAmount ? dl.estimatedAmount.toFixed(2) + ' EUR' : 'Check in MyTax'}\\nOfficial guide: ${dl.veroUrl}\\nMyTax (OmaVero): https://www.vero.fi/en/e-file/mytax/`;
 
       return [
         'BEGIN:VEVENT',
@@ -52,7 +52,7 @@ export const calendarService = {
     const icsContent = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
-      'PRODID:-//Toiminimi Flow//Finnish Tax Calendar 2026//EN',
+      `PRODID:-//Toiminimi Flow//Finnish Tax Calendar ${financialYear}//EN`,
       'CALSCALE:GREGORIAN',
       'METHOD:PUBLISH',
       'X-WR-CALNAME:Sole Trader Tax Calendar ' + financialYear,
