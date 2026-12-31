@@ -67,11 +67,14 @@ Toiminimi Flow is designed with a strict **privacy-first, zero-knowledge** philo
 
 ## ⚡ Key Features
 
-- **Finnish Invoicing Engine**:
-  - Automatic sequential invoice numbering.
-  - Domestic **Finnish reference number (*viitenumero*) generator** using the standard 7-3-1 modulo 10 checksum algorithm.
+- **Finnish Invoicing & SEPA Payment Engine**:
+  - Automatic sequential invoice numbering and **per-item VAT pricing toggle** (`Excl. VAT` / `Incl. VAT`) supporting all four official Finnish VAT rates (`25,5 %`, `13,5 %`, `10 %`, `0 %`) and standard invoice units (`item`, `hour`, `day`, `month`, `km`).
+  - Domestic **Finnish reference number (*viitenumero*)** (7-3-1 modulo 10) and **ISO 11649 `RF` Creditor Reference** generator with automatic switching based on the selected IBAN country.
+  - **Automatic payment code switching**:
+    - **Non-`FI` IBANs (e.g., `LT`, `BE`, `DE`)**: Vector **EPC069-12 v3.1 SEPA QR code**, auto-suggested `RF` reference, EU **Verification of Payee (VoP)** `Account Holder Name` field, and 1-click copy payment fields (omits the domestic Finnish barcode).
+    - **`FI` IBANs**: Vector **Finnish Bank Bar Code (*pankkiviivakoodi*, Code-128C)** sized to Finance Finland (*Finanssiala ry*) specifications (`105 mm` bars, `12 mm` height, `>= 20 mm` quiet zones) + copyable **54-digit virtual bar code (*virtuaaliviivakoodi*)**, alongside the EPC SEPA QR code.
   - SFS 4175 Finnish currency & number formatting (`18 255,00 €`, `25,5 %`).
-  - Professional PDF invoice export with official bank transfer slip (*tilisiirtolomake*) at the bottom.
+  - Professional PDF invoice export compliant with **Value Added Tax Act (*Arvonlisäverolaki*) § 209 e** (net unit price, net total, per-rate VAT breakdown, gross payable) and standardized `INV-YYYY-NNN_Client_YYYY-MM-DD.pdf` filenames.
 - **The "Toiminimi Tax Safe" (*Verosuoja*)**:
   - Real-time calculation of **Safe-to-Withdraw Cash (*Turvallinen nostovara*)**.
   - Automatically isolates deductible business expenses and reserves both VAT payable and personal income tax buffer, preventing unexpected year-end back taxes (*jäännösvero*).
@@ -156,9 +159,12 @@ npm run dev
 
 Visit `http://localhost:3000` in your browser.
 
-### Building for Production
+### Building & Testing
 
 ```bash
+# Run unit tests (Vitest, synthetic data only)
+npm test
+
 # Type check and build optimized bundle
 npm run lint
 npm run build
@@ -183,8 +189,10 @@ Because Toiminimi Flow runs completely client-side in Tier 1, it costs **€0 / 
 
 ## 🗺️ Roadmap
 
-- [ ] **EPC SEPA QR Code**: Render EPC SEPA QR codes on invoice slips to support mobile banking scans (OP, Nordea, S-Pankki) for Revolut Pro (`LT...`) and Wise (`BE...`) accounts.
-- [ ] **ISO 11649 RF Reference Generator**: 1-click toggle between domestic Finnish *viitenumero* and international `RF` references.
+- [x] **EPC069-12 v3.1 SEPA QR Code**: Crisp vector QR codes on invoice previews and PDFs for Finnish and non-`FI` SEPA IBANs (`LT`, `BE`, `DE`, etc.).
+- [x] **ISO 11649 `RF` Reference Generator**: Auto-switching + 1-tap toggle between domestic Finnish *viitenumero* and international `RF` Creditor References.
+- [x] **Finnish Bank Bar Code (*Pankkiviivakoodi*, Code-128C)**: Vector 1D barcode + copyable 54-digit *virtuaaliviivakoodi* for `FI` IBANs.
+- [x] **Per-Item VAT Pricing Toggle**: Mix VAT-exclusive and VAT-inclusive line items accurately across UI, tax engine, and PDFs.
 - [ ] **Periodic VAT Return Helper**: Dedicated quarterly/monthly OmaVero ALV modal for Box 301, Box 307, and Box 308.
 - [ ] **Tier 2 Firebase Integration**: Google & Apple Sign-In, and personal cloud storage sync for receipts.
 - [ ] **Asset Depreciation (*Poistot*)**: Tracking capital investments over €1,200 depreciated at 25% reducing balance under Form 5 depreciation.

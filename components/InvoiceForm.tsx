@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Trash2, Save, Download, Edit3, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Plus, Trash2, Save, Download, Edit3, CheckCircle2, AlertTriangle, QrCode, Barcode } from 'lucide-react';
 import { Invoice, InvoiceItem, Customer } from '../types';
 import { storageService } from '../services/storageService';
 import { generateInvoicePDF } from '../services/pdfService';
-import { formatFinnishCurrency, formatFinnishIban, formatFinnishPercent, INVOICE_UNIT_OPTIONS } from '../services/formatUtils';
+import { formatFinnishCurrency, formatFinnishIban, formatFinnishPercent, formatReferenceNumber, INVOICE_UNIT_OPTIONS } from '../services/formatUtils';
 import { calculateInvoiceItemTotals, calculateInvoiceTotals } from '../services/invoiceCalculations';
+import { calculateRfReference, isFinnishIban, validateIban, validateRfReference, calculateFinnishReference, validateFinnishReference } from '../services/paymentCodeService';
+import { PaymentCodePanel } from './ui/PaymentCodePanel';
 
 const InvoiceForm: React.FC = () => {
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -62,6 +64,7 @@ const InvoiceForm: React.FC = () => {
       senderPhone: businessInfo.phone,
       senderIban: businessInfo.bankAccounts[0]?.iban || '',
       senderBic: businessInfo.bankAccounts[0]?.bic || '',
+      senderAccountHolderName: businessInfo.bankAccounts[0]?.accountHolderName || '',
 
       recipientName: '',
       recipientEmail: '',
@@ -75,9 +78,13 @@ const InvoiceForm: React.FC = () => {
 
   const [isEditingMode] = useState(() => !!localStorage.getItem('flow_edit_invoice_id'));
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [refManuallyEdited, setRefManuallyEdited] = useState(() => !!localStorage.getItem('flow_edit_invoice_id'));
   const vatIncluded = invoice.vatIncluded ?? true;
   const totals = calculateInvoiceTotals(invoice);
   const hasNonZeroVatWhileExempt = isVatExempt && invoice.items.some(item => (item.vatRate || 0) > 0);
+  const hasIban = invoice.senderIban.trim().length > 0;
+  const isFiBank = isFinnishIban(invoice.senderIban);
+  const ibanValid = hasIban && validateIban(invoice.senderIban);
 
   useEffect(() => {
     setCustomers(storageService.getCustomers());
@@ -92,13 +99,16 @@ const InvoiceForm: React.FC = () => {
       
       const currentYear = new Date().getFullYear();
       const refBase = `${currentYear}${nextNum.padStart(4, '0')}`;
-      const finalRef = storageService.calculateFinnishReference(refBase);
+      const fiRef = storageService.calculateFinnishReference(refBase);
+      const useRf = invoice.senderIban.trim().length > 0 && !isFinnishIban(invoice.senderIban);
+      const finalRef = useRf ? calculateRfReference(fiRef) : fiRef;
       
       setInvoice(prev => ({ 
         ...prev, 
         id: storageService.generateId(),
         invoiceNumber: nextNum,
         referenceNumber: finalRef,
+        referenceFormat: useRf ? 'rf' : 'fi',
         dueDate: date.toISOString().split('T')[0]
       }));
     } else if (invoice.id === '' && !isEditingMode) {
@@ -194,11 +204,50 @@ const InvoiceForm: React.FC = () => {
     }
   };
 
+  const convertReferenceFormat = (currentRef: string, target: 'rf' | 'fi'): { referenceNumber: string; referenceFormat: 'rf' | 'fi' } => {
+    const compact = (currentRef || '').replace(/[\s\u00A0-]+/g, '').toUpperCase();
+    if (target === 'rf') {
+      if (compact.startsWith('RF') && validateRfReference(compact)) {
+        return { referenceNumber: compact, referenceFormat: 'rf' };
+      }
+      const digits = compact.replace(/\D+/g, '');
+      const base = digits || `${new Date().getFullYear()}${(invoice.invoiceNumber || '1').padStart(4, '0')}`;
+      const fiBase = validateFinnishReference(base) ? base : calculateFinnishReference(base);
+      return { referenceNumber: calculateRfReference(fiBase), referenceFormat: 'rf' };
+    }
+    if (compact.startsWith('RF') && compact.length > 4) {
+      const body = compact.slice(4).replace(/\D+/g, '');
+      if (body && validateFinnishReference(body)) {
+        return { referenceNumber: body, referenceFormat: 'fi' };
+      }
+      if (body) {
+        return { referenceNumber: calculateFinnishReference(body), referenceFormat: 'fi' };
+      }
+    }
+    const digits = compact.replace(/\D+/g, '');
+    if (digits && validateFinnishReference(digits)) {
+      return { referenceNumber: digits, referenceFormat: 'fi' };
+    }
+    const fallbackBase = digits || `${new Date().getFullYear()}${(invoice.invoiceNumber || '1').padStart(4, '0')}`;
+    return { referenceNumber: calculateFinnishReference(fallbackBase), referenceFormat: 'fi' };
+  };
+
   const handleBankSelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const bankId = e.target.value;
     const bank = businessInfo.bankAccounts.find(b => b.id === bankId);
     if (bank) {
-      setInvoice({ ...invoice, senderIban: bank.iban, senderBic: bank.bic });
+      const targetFormat: 'rf' | 'fi' = bank.iban.trim() && !isFinnishIban(bank.iban) ? 'rf' : 'fi';
+      const nextRef = !refManuallyEdited
+        ? convertReferenceFormat(invoice.referenceNumber, targetFormat)
+        : { referenceNumber: invoice.referenceNumber, referenceFormat: invoice.referenceFormat };
+
+      setInvoice({
+        ...invoice,
+        senderIban: bank.iban,
+        senderBic: bank.bic,
+        senderAccountHolderName: bank.accountHolderName || '',
+        ...nextRef,
+      });
     }
   };
 
@@ -345,13 +394,59 @@ const InvoiceForm: React.FC = () => {
 
           <div className="space-y-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Reference Number (Viitenumero)</label>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <label className="block text-xs font-semibold text-slate-700">
+                  {invoice.referenceFormat === 'rf' || invoice.referenceNumber.trim().toUpperCase().startsWith('RF')
+                    ? 'RF Reference (ISO 11649)'
+                    : 'Reference Number (Viitenumero)'}
+                </label>
+                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[10px] font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = convertReferenceFormat(invoice.referenceNumber, 'rf');
+                      setInvoice(prev => ({ ...prev, ...next }));
+                      setRefManuallyEdited(false);
+                    }}
+                    className={`px-2 py-1 rounded-md min-h-[28px] transition ${
+                      invoice.referenceNumber.trim().toUpperCase().startsWith('RF')
+                        ? 'bg-[#003580] text-white'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    RF Ref
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = convertReferenceFormat(invoice.referenceNumber, 'fi');
+                      setInvoice(prev => ({ ...prev, ...next }));
+                      setRefManuallyEdited(false);
+                    }}
+                    className={`px-2 py-1 rounded-md min-h-[28px] transition ${
+                      !invoice.referenceNumber.trim().toUpperCase().startsWith('RF')
+                        ? 'bg-[#003580] text-white'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    FI Ref
+                  </button>
+                </div>
+              </div>
               <input 
                 type="text" 
                 value={invoice.referenceNumber}
-                onChange={(e) => setInvoice({...invoice, referenceNumber: e.target.value})}
+                onChange={(e) => {
+                  setRefManuallyEdited(true);
+                  setInvoice({ ...invoice, referenceNumber: e.target.value, referenceFormat: e.target.value.trim().toUpperCase().startsWith('RF') ? 'rf' : 'fi' });
+                }}
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-base sm:text-sm font-mono font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#003580] min-h-[44px]"
               />
+              {invoice.referenceNumber && (
+                <p className="mt-1 text-[10px] font-mono text-slate-500">
+                  Formatted: {formatReferenceNumber(invoice.referenceNumber)}
+                </p>
+              )}
             </div>
 
             <div>
@@ -361,21 +456,43 @@ const InvoiceForm: React.FC = () => {
                 onChange={handleBankSelect}
                 value={businessInfo.bankAccounts.find(b => b.iban === invoice.senderIban)?.id || ''}
               >
+                {businessInfo.bankAccounts.length === 0 && (
+                  <option value="">No saved accounts (add in Business Details)</option>
+                )}
                 {businessInfo.bankAccounts.map(b => (
                   <option key={b.id} value={b.id}>{b.label} ({b.iban.slice(-4)})</option>
                 ))}
               </select>
             </div>
 
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Account Holder Name (VoP)</label>
+              <input
+                type="text"
+                placeholder={invoice.senderName || 'Exact registered bank account holder'}
+                value={invoice.senderAccountHolderName || ''}
+                onChange={(e) => setInvoice({ ...invoice, senderAccountHolderName: e.target.value })}
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-base sm:text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#003580] min-h-[44px]"
+              />
+            </div>
+
             <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/70 text-xs text-slate-600 space-y-1">
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span>IBAN:</span>
-                <span className="font-mono tabular-nums font-semibold text-slate-900">{formatFinnishIban(invoice.senderIban) || '-'}</span>
+                <span className="font-mono tabular-nums font-semibold text-slate-900 break-anywhere text-right">{formatFinnishIban(invoice.senderIban) || '-'}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span>BIC:</span>
                 <span className="font-mono text-slate-700">{invoice.senderBic || '-'}</span>
               </div>
+              {ibanValid && (
+                <div className="flex items-center gap-1.5 pt-1 text-[11px] font-semibold text-[#003580]">
+                  {isFiBank ? <Barcode size={13} /> : <QrCode size={13} />}
+                  <span>
+                    {isFiBank ? 'Finnish Bank Barcode + EU SEPA QR' : 'EU SEPA QR (EPC069-12) active'}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -561,6 +678,22 @@ const InvoiceForm: React.FC = () => {
           <span>Add Line Item</span>
         </button>
       </div>
+
+      {/* Collapsible Live Payment QR / Barcode Preview */}
+      <details className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <summary className="px-4 sm:px-6 py-3.5 cursor-pointer flex items-center justify-between gap-2 text-xs font-bold text-[#003580] uppercase tracking-wider hover:bg-slate-50 transition min-h-[48px] select-none">
+          <span className="flex items-center gap-2">
+            {isFiBank ? <Barcode size={16} /> : <QrCode size={16} />}
+            <span>5. Payment Code Preview (QR / Barcode)</span>
+          </span>
+          <span className="text-[11px] font-medium normal-case text-slate-500">
+            {isFiBank ? 'FI Barcode + EPC QR' : 'EU SEPA QR (EPC069-12)'}
+          </span>
+        </summary>
+        <div className="px-4 sm:px-6 pb-5 pt-1">
+          <PaymentCodePanel invoice={invoice} />
+        </div>
+      </details>
 
       {/* Summary & Save Action Bar */}
       <div className="bg-[#EDF4FC]/80 rounded-2xl p-5 sm:p-6 border border-[#BFDBFE] flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4">

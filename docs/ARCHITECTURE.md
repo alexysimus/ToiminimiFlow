@@ -69,13 +69,17 @@ graph TD
         BSheet["components/ui/BottomSheet.tsx (Gesture Modal)"]
         PullRef["components/ui/PullToRefresh.tsx (iOS Haptic Pull)"]
         TextRev["components/ui/TextReveal.tsx (Inspection Popover)"]
+        CopyBtn["components/ui/CopyButton.tsx (Invoker Clipboard)"]
+        PayPanel["components/ui/PaymentCodePanel.tsx (SEPA QR & FI Barcode)"]
     end
 
     subgraph Services ["Domain Engines"]
         Vero["services/veroTaxEngine.ts (Finnish Tax Rules)"]
+        InvCalc["services/invoiceCalculations.ts (Cent-Accurate VAT Engine)"]
+        PayCode["services/paymentCodeService.ts (IBAN, RF, EPC QR, Code-128C)"]
         Format["services/formatUtils.ts (SFS 4175 Formatting)"]
         Store["services/storageService.ts (CRUD & Reference Gen)"]
-        PDF["services/pdfService.ts (jsPDF Finnish Payment Slip)"]
+        PDF["services/pdfService.ts (jsPDF § 209 e & Payment Codes)"]
         Cal["services/calendarService.ts (RFC 5545 .ics Export)"]
     end
 
@@ -113,11 +117,12 @@ graph TD
 
 ### Primary Entities
 1. **`Invoice`**:
-   - `id`, `invoiceNumber`, `invoiceDate`, `dueDate`, `paymentDuration`, `referenceNumber` (Finnish viitenumero).
-   - Sender & recipient contact details, IBAN, BIC.
-   - `items: InvoiceItem[]` (`quantity`, `unitPrice` VAT-inclusive, `vatRate`).
-   - `status`: `'draft' | 'sent' | 'paid' | 'overdue'`.
-   - `notes`, `updatedAt`, `deletedAt`, `version`.
+   - `id`, `invoiceNumber`, `invoiceDate`, `dueDate`, `paymentDuration`, `referenceNumber`, `referenceFormat` (`'fi' | 'rf' | 'unstructured'`).
+   - Sender & recipient contact details, IBAN, BIC, optional `senderAccountHolderName` (EU Verification of Payee override).
+   - `vatIncluded?: boolean` (legacy invoice fallback; new invoices default to `false`).
+   - `items: InvoiceItem[]` (`quantity`, `unit`, `unitPrice`, `vatRate`, optional per-item `vatIncluded` override).
+   - `isPaid`, `paidDate`, `message`, `updatedAt`, `deletedAt`, `version`.
+   - **`BankAccount`** (inside `BusinessInfo`): `id`, `label`, `iban`, `bic`, optional `accountHolderName` (exact registered holder name for EU VoP matching).
 2. **`Expense`**:
    - `id`, `paymentDate`, `notes`, `updatedAt`, `deletedAt`, `version`.
    - `receiptUrl` (Sanitized HTTP/HTTPS URL, cloud sharing link, or local path).
@@ -157,7 +162,7 @@ flowchart TD
     SW["Service Worker (public/sw.js)"]
     CacheStorage["Browser Cache Storage ('toiminimi-flow-v3')"]
     Net["Network / CDN"]
-    LocalStorage["On-Device LocalStorage (Encrypted JSON Ledger)"]
+    LocalStorage["On-Device LocalStorage (Unencrypted Local JSON Ledger)"]
 
     Browser -->|Resource Request| SW
     SW -->|App Shell / Static Assets| CacheStorage

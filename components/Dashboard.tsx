@@ -18,6 +18,7 @@ import { PrepaymentGuideModal } from './PrepaymentGuideModal';
 import { SalesSettlementModal } from './SalesSettlementModal';
 import { TextReveal } from './ui/TextReveal';
 import { BottomSheet } from './ui/BottomSheet';
+import { PaymentCodePanel } from './ui/PaymentCodePanel';
 import { 
   formatFinnishCurrency, formatFinnishDate, formatFinnishPercent, formatFinnishNumber, formatFinnishIban, formatFinnishReference, formatInvoiceUnit 
 } from '../services/formatUtils';
@@ -1249,6 +1250,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                       })}
                     </div>
                   </div>
+
+                  {/* Payment QR / Barcode & 1-Click Copy */}
+                  <PaymentCodePanel invoice={inv} />
 
                   {/* Actions */}
                   <div className="flex items-center space-x-2 pt-2">

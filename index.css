@@ -80,3 +80,36 @@ html, body {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Copy button feedback tooltip (kept in accessibility tree via opacity) */
+.tf-copy-tip {
+  opacity: 0;
+  transform: translateY(2px);
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+.tf-copy-btn[data-copied] + .tf-copy-tip,
+.tf-copy-btn[data-failed] + .tf-copy-tip {
+  opacity: 1;
+  transform: translateY(0);
+}
+.tf-copy-btn .tf-icon-check,
+.tf-copy-btn .tf-icon-fail {
+  display: none;
+}
+.tf-copy-btn[data-copied] .tf-icon-copy,
+.tf-copy-btn[data-failed] .tf-icon-copy {
+  display: none;
+}
+.tf-copy-btn[data-copied] .tf-icon-check {
+  display: inline-flex;
+}
+.tf-copy-btn[data-failed] .tf-icon-fail {
+  display: inline-flex;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf-copy-tip {
+    transform: none;
+    transition: opacity 0.12s linear;
+  }
+}

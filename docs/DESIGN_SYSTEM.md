@@ -171,6 +171,9 @@ All numerical, temporal, and financial values must adhere to the Finnish nationa
 | **Private withdrawal** | *Yksityisotto* | Verohallinto (`vero.fi`) | Transfer from business account for personal use |
 | **Business ID** | *Y-tunnus* | PRH / YTJ (`prh.fi`, `ytj.fi`) | Official Finnish business registration number |
 | **Reference number** | *Viitenumero* | Finance Finland (`finanssiala.fi`) | Domestic bank invoice reference (7-3-1 check digit) |
+| **Creditor Reference (RF)** | *RF-viite (ISO 11649)* | Finance Finland / European Payments Council | International SEPA payment reference (Mod-97-10 check digits) |
+| **Bank bar code** | *Pankkiviivakoodi* | Finance Finland (`finanssiala.fi`) | 1D Code-128C payment bar code (`FI` IBANs only) |
+| **Virtual bar code** | *Virtuaaliviivakoodi* | Finance Finland (`finanssiala.fi`) | 54-digit copyable payment string (`FI` IBANs only) |
 | **Due date** | *Eräpäivä* | Finance Finland / `vero.fi` | Last payment date of an invoice |
 | **Payment terms** | *Maksuehto* | `vero.fi` / Commercial invoicing | Payment window in days (e.g. 14 pv) |
 | **Credit transfer form** | *Tilisiirtolomake* | Finance Finland (`finanssiala.fi`) | Standard invoice bottom payment slip |

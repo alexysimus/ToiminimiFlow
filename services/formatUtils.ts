@@ -84,17 +84,70 @@ export const formatFinnishIban = (iban: string): string => {
 };
 
 /**
- * Format Finnish reference number (viitenumero) with non-breaking spaces in 5-digit groups from right to left
- * e.g. 12345 67890
+ * Format reference number:
+ * - ISO 11649 RF Creditor Reference: 4-character blocks (e.g. RF18 5390 0754)
+ * - Domestic Finnish viitenumero: 5-digit groups from right to left (e.g. 12345 67890)
  */
-export const formatFinnishReference = (ref: string): string => {
+export const formatReferenceNumber = (ref: string): string => {
   if (!ref) return '';
-  const clean = ref.replace(/[^0-9]/g, '');
-  if (!clean) return ref;
-  // Group in blocks of 5 from the right
-  const reversed = clean.split('').reverse().join('');
+  const compact = ref.replace(/[\s\u00A0-]+/g, '').toUpperCase();
+  if (compact.startsWith('RF')) {
+    return compact.replace(/(.{4})/g, '$1\u00A0').trim();
+  }
+  const digitsOnly = ref.replace(/[^0-9]/g, '');
+  if (!digitsOnly) return ref;
+  const reversed = digitsOnly.split('').reverse().join('');
   const groupedReversed = reversed.replace(/(.{5})/g, '$1\u00A0').trim();
   return groupedReversed.split('').reverse().join('');
+};
+
+/**
+ * Backward-compatible alias for formatting Finnish or RF reference numbers.
+ */
+export const formatFinnishReference = formatReferenceNumber;
+
+/**
+ * Sanitize a string for safe ISO-compliant filenames (no spaces or reserved characters).
+ */
+export const sanitizeFileNameSegment = (input: string, maxLength: number = 40): string => {
+  if (!input) return 'Client';
+  const ascii = input
+    .trim()
+    .replace(/ä/g, 'a')
+    .replace(/Ä/g, 'A')
+    .replace(/ö/g, 'o')
+    .replace(/Ö/g, 'O')
+    .replace(/å/g, 'a')
+    .replace(/Å/g, 'A')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '');
+  const cleaned = ascii
+    .replace(/[^A-Za-z0-9_-]+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^[-_]+|[-_]+$/g, '');
+  return (cleaned || 'Client').slice(0, maxLength);
+};
+
+/**
+ * Build standard outgoing invoice PDF filename: INV-YYYY-NNN_Client_YYYY-MM-DD.pdf
+ */
+export const buildInvoicePdfFileName = (invoice: {
+  invoiceNumber: string;
+  recipientName: string;
+  invoiceDate: string;
+}): string => {
+  const isoDate = /^\d{4}-\d{2}-\d{2}$/.test(invoice.invoiceDate || '')
+    ? invoice.invoiceDate
+    : new Date().toISOString().split('T')[0];
+  const year = isoDate.slice(0, 4);
+  const rawNum = sanitizeFileNameSegment(invoice.invoiceNumber || '001', 24);
+  const invoiceCode = /^INV-/i.test(rawNum)
+    ? rawNum.toUpperCase()
+    : rawNum.startsWith(`${year}-`)
+      ? `INV-${rawNum}`
+      : `INV-${year}-${rawNum}`;
+  const client = sanitizeFileNameSegment(invoice.recipientName || 'Client', 36);
+  return `${invoiceCode}_${client}_${isoDate}.pdf`;
 };
 
 export const parseFinnishNumber = (input: string | number): number => {

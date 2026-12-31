@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { Save, Plus, Trash2, Building, ShieldCheck, CreditCard, CheckCircle2 } from 'lucide-react';
+import { Save, Plus, Trash2, Building, ShieldCheck, CreditCard, CheckCircle2, AlertCircle, QrCode, Barcode } from 'lucide-react';
 import { BusinessInfo, BankAccount, TaxSettings } from '../types';
 import { storageService } from '../services/storageService';
 import { formatFinnishIban } from '../services/formatUtils';
+import { getIbanCountry, isFinnishIban, validateBic, validateIban } from '../services/paymentCodeService';
 
 const BusinessInfoForm: React.FC = () => {
   const [info, setInfo] = useState<BusinessInfo>({
@@ -16,6 +17,7 @@ const BusinessInfoForm: React.FC = () => {
 
   const [taxSettings, setTaxSettings] = useState<TaxSettings>(storageService.getTaxSettings());
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [touchedBankFields, setTouchedBankFields] = useState<Record<string, { iban?: boolean; bic?: boolean }>>({});
 
   useEffect(() => {
     setInfo(storageService.getBusinessInfo());
@@ -34,7 +36,8 @@ const BusinessInfoForm: React.FC = () => {
       id: storageService.generateId(),
       label: '',
       iban: '',
-      bic: ''
+      bic: '',
+      accountHolderName: ''
     };
     setInfo({ ...info, bankAccounts: [...info.bankAccounts, newAcc] });
   };
@@ -44,6 +47,19 @@ const BusinessInfoForm: React.FC = () => {
       ...info,
       bankAccounts: info.bankAccounts.map(acc => acc.id === id ? { ...acc, [field]: value } : acc)
     });
+    if (field === 'iban' || field === 'bic') {
+      setTouchedBankFields(prev => ({
+        ...prev,
+        [id]: { ...prev[id], [field]: false }
+      }));
+    }
+  };
+
+  const markBankFieldTouched = (id: string, field: 'iban' | 'bic') => {
+    setTouchedBankFields(prev => ({
+      ...prev,
+      [id]: { ...prev[id], [field]: true }
+    }));
   };
 
   const removeAccount = (id: string) => {
@@ -208,10 +224,38 @@ const BusinessInfoForm: React.FC = () => {
           </div>
 
           <div className="space-y-3">
-            {info.bankAccounts.map((acc) => (
+            {info.bankAccounts.map((acc) => {
+              const hasIban = acc.iban.trim().length > 0;
+              const ibanValid = hasIban && validateIban(acc.iban);
+              const ibanTouched = Boolean(touchedBankFields[acc.id]?.iban);
+              const showIbanError = ibanTouched && hasIban && !ibanValid;
+
+              const hasBic = acc.bic.trim().length > 0;
+              const bicValid = !hasBic || validateBic(acc.bic);
+              const bicTouched = Boolean(touchedBankFields[acc.id]?.bic);
+              const showBicError = bicTouched && hasBic && !bicValid;
+
+              const country = getIbanCountry(acc.iban);
+              const isFi = isFinnishIban(acc.iban);
+
+              return (
               <div key={acc.id} className="p-4 bg-slate-50/70 rounded-2xl border border-slate-200 relative group space-y-3">
-                <div className="flex justify-between items-center pb-1">
-                  <span className="text-xs font-bold text-slate-700">Account Details</span>
+                <div className="flex flex-wrap justify-between items-center gap-2 pb-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-bold text-slate-700">Account Details</span>
+                    {ibanValid && isFi && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-100 text-[#003580] text-[10px] font-bold">
+                        <Barcode size={11} />
+                        FI IBAN: Finnish Barcode + SEPA QR
+                      </span>
+                    )}
+                    {ibanValid && !isFi && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                        <QrCode size={11} />
+                        Non-FI SEPA IBAN ({country}): EU SEPA QR (EPC069-12) + RF ref
+                      </span>
+                    )}
+                  </div>
                   <button 
                     onClick={() => removeAccount(acc.id)}
                     className="p-2 text-slate-400 hover:text-rose-600 transition min-h-[44px] min-w-[44px] flex items-center justify-end"
@@ -220,37 +264,85 @@ const BusinessInfoForm: React.FC = () => {
                     <Trash2 size={16} />
                   </button>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Account Label / Bank</label>
+                    <label htmlFor={`bank-label-${acc.id}`} className="block text-xs font-semibold text-slate-600 mb-1">Account Label / Bank</label>
                     <input 
-                      placeholder="e.g. OP Business Account"
+                      id={`bank-label-${acc.id}`}
+                      placeholder="e.g. Business Account"
                       value={acc.label}
                       onChange={(e) => updateAccount(acc.id, 'label', e.target.value)}
                       className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-base sm:text-xs text-slate-900 font-medium focus:ring-1 focus:ring-[#003580] min-h-[44px]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">IBAN Account Number</label>
+                    <label htmlFor={`bank-holder-${acc.id}`} className="block text-xs font-semibold text-slate-600 mb-1">
+                      Account Holder Name (VoP)
+                    </label>
+                    <span id={`bank-holder-hint-${acc.id}`} className="block text-[10px] text-slate-500 mb-1">
+                      Optional. Match exact registered bank name for EU Verification of Payee.
+                    </span>
                     <input 
-                      placeholder="FI21 1234 5600 0007 89"
-                      value={acc.iban}
-                      onChange={(e) => updateAccount(acc.id, 'iban', e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-base sm:text-xs font-mono font-medium text-slate-900 focus:ring-1 focus:ring-[#003580] min-h-[44px]"
+                      id={`bank-holder-${acc.id}`}
+                      aria-describedby={`bank-holder-hint-${acc.id}`}
+                      placeholder={info.name || 'Exact registered account holder name'}
+                      value={acc.accountHolderName || ''}
+                      onChange={(e) => updateAccount(acc.id, 'accountHolderName', e.target.value)}
+                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-base sm:text-xs text-slate-900 font-medium focus:ring-1 focus:ring-[#003580] min-h-[44px]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">BIC / SWIFT</label>
+                    <label htmlFor={`bank-iban-${acc.id}`} className="block text-xs font-semibold text-slate-600 mb-1">IBAN Account Number</label>
                     <input 
-                      placeholder="OKOYFIHH"
-                      value={acc.bic}
-                      onChange={(e) => updateAccount(acc.id, 'bic', e.target.value)}
-                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-base sm:text-xs font-mono font-medium text-slate-900 focus:ring-1 focus:ring-[#003580] min-h-[44px]"
+                      id={`bank-iban-${acc.id}`}
+                      placeholder="FI21 1234 5600 0007 85"
+                      value={acc.iban}
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      aria-invalid={showIbanError ? 'true' : 'false'}
+                      aria-describedby={showIbanError ? `bank-iban-err-${acc.id}` : undefined}
+                      onChange={(e) => updateAccount(acc.id, 'iban', e.target.value)}
+                      onBlur={() => markBankFieldTouched(acc.id, 'iban')}
+                      className={`w-full bg-white border rounded-xl px-3 py-2 text-base sm:text-xs font-mono font-medium text-slate-900 focus:ring-1 focus:ring-[#003580] min-h-[44px] ${
+                        showIbanError ? 'border-rose-400 bg-rose-50/40' : ibanValid ? 'border-emerald-300' : 'border-slate-200'
+                      }`}
                     />
+                    {showIbanError && (
+                      <p id={`bank-iban-err-${acc.id}`} className="mt-1 text-[11px] text-rose-700 flex items-center gap-1">
+                        <AlertCircle size={12} className="shrink-0" />
+                        <span>Check digits or country length look invalid ({formatFinnishIban(acc.iban)}).</span>
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <label htmlFor={`bank-bic-${acc.id}`} className="block text-xs font-semibold text-slate-600 mb-1">BIC / SWIFT</label>
+                    <input 
+                      id={`bank-bic-${acc.id}`}
+                      placeholder="OKOYFIHH or REVOLT21"
+                      value={acc.bic}
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      aria-invalid={showBicError ? 'true' : 'false'}
+                      aria-describedby={showBicError ? `bank-bic-err-${acc.id}` : undefined}
+                      onChange={(e) => updateAccount(acc.id, 'bic', e.target.value)}
+                      onBlur={() => markBankFieldTouched(acc.id, 'bic')}
+                      className={`w-full bg-white border rounded-xl px-3 py-2 text-base sm:text-xs font-mono font-medium text-slate-900 focus:ring-1 focus:ring-[#003580] min-h-[44px] ${
+                        showBicError ? 'border-rose-400 bg-rose-50/40' : hasBic && bicValid ? 'border-emerald-300' : 'border-slate-200'
+                      }`}
+                    />
+                    {showBicError && (
+                      <p id={`bank-bic-err-${acc.id}`} className="mt-1 text-[11px] text-rose-700 flex items-center gap-1">
+                        <AlertCircle size={12} className="shrink-0" />
+                        <span>BIC/SWIFT must be 8 or 11 characters (ISO 9362).</span>
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
             {info.bankAccounts.length === 0 && (
               <p className="text-center py-6 text-slate-400 text-xs border border-dashed border-slate-200 rounded-2xl">
                 No bank accounts saved yet. Add at least one bank account to print on sales invoices.
