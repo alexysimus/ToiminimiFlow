@@ -4,17 +4,19 @@ import {
   Info, Check, AlertCircle, HelpCircle, ArrowRight 
 } from 'lucide-react';
 import { storageService } from '../services/storageService';
-import { VERO_CONSTANTS, VERO_LINKS, veroTaxEngine, getTaxRatesForYear, DEFAULT_FINANCIAL_YEAR } from '../services/veroTaxEngine';
+import { VERO_LINKS, veroTaxEngine, getTaxRatesForYear, DEFAULT_FINANCIAL_YEAR } from '../services/veroTaxEngine';
 import { 
   formatFinnishCurrency, formatFinnishDate, formatFinnishPercent, formatFinnishNumber, parseFinnishNumber 
 } from '../services/formatUtils';
 import { MileageEntry, HomeOfficeDeduction } from '../types';
 
 export const DeductionsView: React.FC = () => {
-  const currentYear = storageService.getTaxSettings().financialYear || DEFAULT_FINANCIAL_YEAR;
+  const [currentYear, setCurrentYear] = useState<number>(
+    () => storageService.getTaxSettings().financialYear || DEFAULT_FINANCIAL_YEAR
+  );
   const yearRates = getTaxRatesForYear(currentYear);
   const [mileageEntries, setMileageEntries] = useState<MileageEntry[]>([]);
-  const [homeOffice, setHomeOffice] = useState<HomeOfficeDeduction>(storageService.getHomeOfficeDeduction(currentYear));
+  const [homeOffice, setHomeOffice] = useState<HomeOfficeDeduction>(() => storageService.getHomeOfficeDeduction(currentYear));
   
   // Trip form state
   const [date, setDate] = useState<string>(new Date().toISOString().split('T')[0]);
@@ -25,12 +27,19 @@ export const DeductionsView: React.FC = () => {
   const [activeSection, setActiveSection] = useState<'mileage' | 'office' | 'yel'>('mileage');
 
   useEffect(() => {
-    refreshData();
-  }, []);
+    refreshData(currentYear);
+    const handleYearChanged = (e: Event) => {
+      const nextYear = (e as CustomEvent<{ year?: number }>).detail?.year || storageService.getTaxSettings().financialYear || DEFAULT_FINANCIAL_YEAR;
+      setCurrentYear(nextYear);
+      refreshData(nextYear);
+    };
+    window.addEventListener('toiminimi-year-changed', handleYearChanged);
+    return () => window.removeEventListener('toiminimi-year-changed', handleYearChanged);
+  }, [currentYear]);
 
-  const refreshData = () => {
+  const refreshData = (yr: number = currentYear) => {
     setMileageEntries(storageService.getMileageEntries());
-    setHomeOffice(storageService.getHomeOfficeDeduction(currentYear));
+    setHomeOffice(storageService.getHomeOfficeDeduction(yr));
   };
 
   const handleAddTrip = (e: React.FormEvent) => {
@@ -84,7 +93,7 @@ export const DeductionsView: React.FC = () => {
   };
 
   const { totalKm, totalDeduction } = veroTaxEngine.getMileageDeductionTotal(mileageEntries, currentYear);
-  const homeOfficeAmount = veroTaxEngine.getHomeOfficeAmount(homeOffice);
+  const homeOfficeAmount = veroTaxEngine.getHomeOfficeAmount(homeOffice, currentYear);
   const grandTotalDeductions = totalDeduction + homeOfficeAmount;
 
   return (
@@ -94,7 +103,7 @@ export const DeductionsView: React.FC = () => {
         <Info className="text-[#003580] shrink-0 mt-0.5" size={20} />
         <div className="space-y-1 min-w-0">
           <h4 className="text-xs font-bold uppercase tracking-wider text-[#003580]">
-            Additional Deductions (Form 5 - Lisävähennykset)
+            Additional Deductions (Form 5 - Lisävähennykset) · {currentYear}
           </h4>
           <p className="text-xs text-slate-600 leading-relaxed">
             Temporary business trips in a private vehicle and workspace deductions are reported under <strong>Additional deductions (Lisävähennykset)</strong> on Form 5. They reduce your taxable business income.
@@ -136,7 +145,11 @@ export const DeductionsView: React.FC = () => {
             {formatFinnishCurrency(homeOfficeAmount)}
           </div>
           <p className="text-xs text-slate-500 truncate">
-            {homeOffice.method === 'tier_1' ? 'Full-Time (€980)' : homeOffice.method === 'tier_2' ? 'Part-Time (€490)' : 'Occasional (€245)'}
+            {homeOffice.method === 'tier_1'
+              ? `Full-Time (${formatFinnishCurrency(yearRates.homeOfficeTier1)})`
+              : homeOffice.method === 'tier_2'
+              ? `Part-Time (${formatFinnishCurrency(yearRates.homeOfficeTier2)})`
+              : `Occasional (${formatFinnishCurrency(yearRates.homeOfficeTier3)})`}
           </p>
         </div>
       </div>
@@ -402,7 +415,7 @@ const tripDeduction = trip.kilometers * ((trip.ratePerKm || tripRates.mileageRat
                 Tier 1 · Full-Time
               </span>
               <div className="text-xl sm:text-2xl font-bold font-mono text-slate-900 tabular-nums">
-                {formatFinnishCurrency(VERO_CONSTANTS.HOME_OFFICE_TIER_1)} <span className="text-xs font-normal text-slate-500">/ yr</span>
+                {formatFinnishCurrency(yearRates.homeOfficeTier1)} <span className="text-xs font-normal text-slate-500">/ yr</span>
               </div>
               <p className="text-xs text-slate-600 leading-relaxed">
                 The home is used continuously and primarily for business activities (more than 50% of working days).
@@ -426,7 +439,7 @@ const tripDeduction = trip.kilometers * ((trip.ratePerKm || tripRates.mileageRat
                 Tier 2 · Regular Part-Time
               </span>
               <div className="text-xl sm:text-2xl font-bold font-mono text-slate-900 tabular-nums">
-                {formatFinnishCurrency(VERO_CONSTANTS.HOME_OFFICE_TIER_2)} <span className="text-xs font-normal text-slate-500">/ yr</span>
+                {formatFinnishCurrency(yearRates.homeOfficeTier2)} <span className="text-xs font-normal text-slate-500">/ yr</span>
               </div>
               <p className="text-xs text-slate-600 leading-relaxed">
                 Regular remote work or side business activity (approximately 2–3 days per week).
@@ -450,7 +463,7 @@ const tripDeduction = trip.kilometers * ((trip.ratePerKm || tripRates.mileageRat
                 Tier 3 · Occasional
               </span>
               <div className="text-xl sm:text-2xl font-bold font-mono text-slate-900 tabular-nums">
-                {formatFinnishCurrency(VERO_CONSTANTS.HOME_OFFICE_TIER_3)} <span className="text-xs font-normal text-slate-500">/ yr</span>
+                {formatFinnishCurrency(yearRates.homeOfficeTier3)} <span className="text-xs font-normal text-slate-500">/ yr</span>
               </div>
               <p className="text-xs text-slate-600 leading-relaxed">
                 Occasional invoicing, bookkeeping, and administrative tasks at home (up to 1 day per week).

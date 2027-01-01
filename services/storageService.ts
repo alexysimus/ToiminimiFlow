@@ -349,6 +349,11 @@ export const storageService = {
     }
   },
 
+  isHomeOfficeConfigured: (year: number): boolean => {
+    const map = storageService.getHomeOfficeMap();
+    return Boolean(map[year]);
+  },
+
   getHomeOfficeDeduction: (year: number = Math.max(2027, new Date().getFullYear())): HomeOfficeDeduction => {
     const map = storageService.getHomeOfficeMap();
     if (map[year]) return map[year];
@@ -409,6 +414,52 @@ export const storageService = {
     const current = storageService.getTaxSettings();
     if (current.incomeMode === mode) return;
     localStorage.setItem(TAX_SETTINGS_KEY, JSON.stringify({ ...current, incomeMode: mode }));
+  },
+
+  /**
+   * Persist active tax year view preference (e.g. 2026 vs 2027) without bumping
+   * updatedAt, writing an audit log, or incrementing dirtyCount.
+   * Dispatches `toiminimi-year-changed` so mounted chrome and tabs sync immediately.
+   */
+  saveFinancialYearPreference: (year: number): void => {
+    if (!Number.isInteger(year) || year < 2000 || year > 2100) return;
+    const current = storageService.getTaxSettings();
+    if (current.financialYear === year) return;
+    localStorage.setItem(TAX_SETTINGS_KEY, JSON.stringify({ ...current, financialYear: year }));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('toiminimi-year-changed', { detail: { year } }));
+    }
+  },
+
+  /**
+   * Return sorted (newest first) list of selectable tax years based on current date,
+   * saved financialYear, and any records in the ledger (always including 2026+).
+   */
+  getAvailableFinancialYears: (): number[] => {
+    const currentMax = Math.max(2027, new Date().getFullYear());
+    const years = new Set<number>([2026, currentMax]);
+    for (let y = 2026; y <= currentMax; y++) years.add(y);
+
+    const addYearFromDate = (dateStr?: string) => {
+      const m = dateStr?.match(/^(\d{4})/);
+      if (!m) return;
+      const y = parseInt(m[1], 10);
+      if (y >= 2000 && y <= 2100) years.add(y);
+    };
+
+    const settings = storageService.getTaxSettings();
+    if (settings.financialYear) years.add(settings.financialYear);
+
+    storageService.getInvoices().forEach(inv => addYearFromDate(inv.invoiceDate));
+    storageService.getExpenses().forEach(exp => addYearFromDate(exp.paymentDate));
+    storageService.getSalesSettlements().forEach(s => addYearFromDate(s.date));
+    storageService.getMileageEntries().forEach(m => addYearFromDate(m.date));
+    Object.keys(storageService.getHomeOfficeMap()).forEach(k => {
+      const y = Number(k);
+      if (Number.isInteger(y) && y >= 2000 && y <= 2100) years.add(y);
+    });
+
+    return Array.from(years).sort((a, b) => b - a);
   },
 
   // --- CUSTOMERS ---

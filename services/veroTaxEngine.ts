@@ -211,11 +211,12 @@ export const veroTaxEngine = {
   /**
    * Calculate Home Office Deduction amount based on chosen tier or actual expenses
    */
-  getHomeOfficeAmount: (deduction?: HomeOfficeDeduction): number => {
+  getHomeOfficeAmount: (deduction?: HomeOfficeDeduction, year?: number): number => {
     if (!deduction) return 0;
-    if (deduction.method === 'tier_1') return VERO_CONSTANTS.HOME_OFFICE_TIER_1;
-    if (deduction.method === 'tier_2') return VERO_CONSTANTS.HOME_OFFICE_TIER_2;
-    if (deduction.method === 'tier_3') return VERO_CONSTANTS.HOME_OFFICE_TIER_3;
+    const rates = getTaxRatesForYear(year || deduction.year || DEFAULT_FINANCIAL_YEAR);
+    if (deduction.method === 'tier_1') return rates.homeOfficeTier1;
+    if (deduction.method === 'tier_2') return rates.homeOfficeTier2;
+    if (deduction.method === 'tier_3') return rates.homeOfficeTier3;
     if (deduction.method === 'actual') return deduction.actualAmount || 0;
     return 0;
   },
@@ -360,7 +361,7 @@ export const veroTaxEngine = {
 
     // 5. Additional Deductions (Form 5: Mileage + Home Office)
     const { totalKm: mileageKm, totalDeduction: mileageDeduction } = veroTaxEngine.getMileageDeductionTotal(mileageEntries, financialYear);
-    const homeOfficeDeduction = veroTaxEngine.getHomeOfficeAmount(homeOffice);
+    const homeOfficeDeduction = veroTaxEngine.getHomeOfficeAmount(homeOffice, financialYear);
     const totalLisavahennykset = mileageDeduction + homeOfficeDeduction;
 
     // 6. Business Results & Entrepreneur deduction (Yrittäjävähennys: 5 % in 2026, 5,5 % from 2027, calculated automatically by Vero)
@@ -431,6 +432,7 @@ export const veroTaxEngine = {
       isVatExempt,
       estimatedIncomeTax,
       totalTaxReserve,
+      actualCashCollectedGross,
       netCashInBank,
       safeToWithdraw,
       invoicesCount,
@@ -591,31 +593,6 @@ export const veroTaxEngine = {
 
     // Sort by due date ascending
     return deadlines.sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime());
-  },
-
-  /**
-   * "The Toiminimi Tax Safe" Cashflow Breakdown (Legacy compatibility helper)
-   */
-  calculateTaxSafe: (
-    totalGrossIncome: number,
-    totalNetIncome: number,
-    totalExpensesGross: number,
-    vatPayable: number,
-    personalTaxRate: number
-  ) => {
-    const netProfit = Math.max(0, totalNetIncome - totalExpensesGross);
-    const taxableProfit = netProfit * (1 - VERO_CONSTANTS.ENTREPRENEURIAL_DEDUCTION_RATE);
-    const estimatedPrepaymentTax = taxableProfit * (personalTaxRate / 100);
-    const totalTaxReserve = Math.max(0, vatPayable) + estimatedPrepaymentTax;
-    const safeToWithdraw = Math.max(0, totalGrossIncome - totalExpensesGross - totalTaxReserve);
-
-    return {
-      netProfit,
-      taxableProfit,
-      estimatedPrepaymentTax,
-      totalTaxReserve,
-      safeToWithdraw
-    };
   },
 
   getVeroLegalDisclaimer: () => {

@@ -294,7 +294,8 @@ export interface LedgerSummary2026 {
   // The Toiminimi Tax Safe (Verosuoja) & Cashflow
   estimatedIncomeTax: number;       // Prepayments reserve (Ennakkoverovaraus)
   totalTaxReserve: number;          // vatPayable + estimatedIncomeTax
-  netCashInBank: number;            // Actual gross money in bank after direct expenses & fees
+  actualCashCollectedGross: number; // Paid invoices gross + settlements gross - settlement fees + grants
+  netCashInBank: number;            // max(0, actualCashCollectedGross - totalExpensesGross)
   safeToWithdraw: number;           // max(0, netCashInBank - totalTaxReserve)
   
   // Metrics & Record Counts

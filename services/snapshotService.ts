@@ -356,10 +356,10 @@ export const snapshotService = {
       return copy;
     };
 
-    // 6. Tax Settings (ignore view-only incomeMode preference and updatedAt timestamp)
+    // 6. Tax Settings (ignore view-only incomeMode / financialYear preferences and updatedAt timestamp)
     if (
-      JSON.stringify(stripVolatileKeys(baseState?.taxSettings, ['incomeMode', 'updatedAt'])) !==
-      JSON.stringify(stripVolatileKeys(targetState?.taxSettings, ['incomeMode', 'updatedAt']))
+      JSON.stringify(stripVolatileKeys(baseState?.taxSettings, ['incomeMode', 'financialYear', 'updatedAt'])) !==
+      JSON.stringify(stripVolatileKeys(targetState?.taxSettings, ['incomeMode', 'financialYear', 'updatedAt']))
     ) {
       items.push({
         entityType: 'taxSettings',

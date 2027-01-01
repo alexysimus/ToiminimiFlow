@@ -17,8 +17,9 @@ import { PrepaymentGuideModal } from './components/PrepaymentGuideModal';
 import { QuickSnapshotModal } from './components/QuickSnapshotModal';
 import { PullToRefresh } from './components/ui/PullToRefresh';
 import { BottomSheet } from './components/ui/BottomSheet';
+import { TaxYearSwitcher } from './components/ui/TaxYearSwitcher';
 import { Tab, SyncMetadata } from './types';
-import { VERO_LINKS } from './services/veroTaxEngine';
+import { VERO_LINKS, DEFAULT_FINANCIAL_YEAR } from './services/veroTaxEngine';
 import { storageService } from './services/storageService';
 import { receiptFileService } from './services/receiptFileService';
 import { useArchiveFolder } from './hooks/useArchiveFolder';
@@ -31,11 +32,22 @@ const App: React.FC = () => {
   const [isMoreSheetOpen, setIsMoreSheetOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [syncMeta, setSyncMeta] = useState<SyncMetadata>(() => storageService.getSyncMetadata());
+  const [activeYear, setActiveYear] = useState<number>(
+    () => storageService.getTaxSettings().financialYear || DEFAULT_FINANCIAL_YEAR
+  );
+  const [availableYears, setAvailableYears] = useState<number[]>(
+    () => storageService.getAvailableFinancialYears()
+  );
   const { status: archiveStatus } = useArchiveFolder();
   const lastAutoBackedAtRef = useRef<string | null>(null);
   const [autoBackupFlash, setAutoBackupFlash] = useState<string | null>(null);
 
-  // Listen to synchronous storage event bus for real-time header reactivity (0ms latency)
+  const handleGlobalYearChange = useCallback((year: number) => {
+    storageService.saveFinancialYearPreference(year);
+    setActiveYear(year);
+  }, []);
+
+  // Listen to synchronous storage & year-switch events for real-time header reactivity (0ms latency)
   useEffect(() => {
     const handleStorageUpdated = (e: any) => {
       if (e.detail) {
@@ -43,9 +55,20 @@ const App: React.FC = () => {
       } else {
         setSyncMeta(storageService.getSyncMetadata());
       }
+      setActiveYear(storageService.getTaxSettings().financialYear || DEFAULT_FINANCIAL_YEAR);
+      setAvailableYears(storageService.getAvailableFinancialYears());
+    };
+    const handleYearChanged = (e: Event) => {
+      const year = (e as CustomEvent<{ year?: number }>).detail?.year;
+      setActiveYear(year || storageService.getTaxSettings().financialYear || DEFAULT_FINANCIAL_YEAR);
+      setAvailableYears(storageService.getAvailableFinancialYears());
     };
     window.addEventListener('toiminimi-storage-updated', handleStorageUpdated);
-    return () => window.removeEventListener('toiminimi-storage-updated', handleStorageUpdated);
+    window.addEventListener('toiminimi-year-changed', handleYearChanged);
+    return () => {
+      window.removeEventListener('toiminimi-storage-updated', handleStorageUpdated);
+      window.removeEventListener('toiminimi-year-changed', handleYearChanged);
+    };
   }, []);
 
   // Silent session auto-backup: 8 s after edits stop, update toiminimi_latest_backup.json
@@ -173,10 +196,7 @@ const App: React.FC = () => {
             </div>
             {isSidebarOpen && (
               <div className="ml-3 min-w-0">
-                <div className="flex items-center space-x-1.5">
-                  <h1 className="text-lg font-bold text-slate-900 tracking-tight leading-none truncate">Flow</h1>
-                  <span className="text-xs font-bold text-[#003580] bg-[#EDF4FC] px-2 py-0.5 rounded-full shrink-0">2027</span>
-                </div>
+                <h1 className="text-lg font-bold text-slate-900 tracking-tight leading-none truncate">Flow</h1>
                 <p className="text-xs uppercase tracking-wider text-slate-500 font-semibold mt-1 truncate">Sole Trader Suite</p>
               </div>
             )}
@@ -247,8 +267,11 @@ const App: React.FC = () => {
               <span className="font-bold text-slate-900 text-base sm:text-lg capitalize truncate">
                 {getTabTitle(activeTab)}
               </span>
-              <span className="text-slate-300">·</span>
-              <span className="text-slate-600 font-semibold text-xs shrink-0">2027</span>
+              <TaxYearSwitcher
+                value={activeYear}
+                years={availableYears}
+                onChange={handleGlobalYearChange}
+              />
             </div>
             <span className="hidden sm:inline text-slate-300">·</span>
             <span className="hidden sm:inline text-[#003580] font-semibold text-xs truncate">Verohallinto Compliant</span>
@@ -463,7 +486,8 @@ const App: React.FC = () => {
       <PrepaymentGuideModal 
         isOpen={isPrepaymentGuideOpen}
         onClose={() => setIsPrepaymentGuideOpen(false)}
-        currentTaxRate={13.0}
+        currentTaxRate={storageService.getTaxSettings().personalTaxRate}
+        financialYear={activeYear}
       />
 
       {/* Global Quick Snapshot Modal */}

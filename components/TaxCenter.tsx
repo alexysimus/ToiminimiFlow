@@ -6,7 +6,7 @@ import {
   Download, Bell
 } from 'lucide-react';
 import { storageService } from '../services/storageService';
-import { veroTaxEngine, VERO_LINKS, DEFAULT_FINANCIAL_YEAR } from '../services/veroTaxEngine';
+import { veroTaxEngine, VERO_LINKS, DEFAULT_FINANCIAL_YEAR, getTaxRatesForYear, shiftWeekendToNextBusinessDay } from '../services/veroTaxEngine';
 import { PrepaymentGuideModal } from './PrepaymentGuideModal';
 import { Form5AssistantModal } from './Form5AssistantModal';
 import { calendarService } from '../services/calendarService';
@@ -35,20 +35,33 @@ export const TaxCenter: React.FC = () => {
   const [calendarDownloaded, setCalendarDownloaded] = useState(false);
 
   const currentYear = taxSettings.financialYear || DEFAULT_FINANCIAL_YEAR;
+  const yearRates = getTaxRatesForYear(currentYear);
+  const annualVatDueFormatted = formatFinnishDate(shiftWeekendToNextBusinessDay(`${currentYear + 1}-02-28`));
+  const calendarYear = new Date().getFullYear();
 
   useEffect(() => {
     refreshData();
+    const handleYearChanged = () => refreshData();
+    window.addEventListener('toiminimi-year-changed', handleYearChanged);
+    return () => window.removeEventListener('toiminimi-year-changed', handleYearChanged);
   }, []);
 
   const refreshData = () => {
+    const settings = storageService.getTaxSettings();
+    const activeYr = settings.financialYear || DEFAULT_FINANCIAL_YEAR;
     setInvoices(storageService.getInvoices());
     setExpenses(storageService.getExpenses());
     setSettlements(storageService.getSalesSettlements());
     setMileageEntries(storageService.getMileageEntries());
-    setHomeOffice(storageService.getHomeOfficeDeduction(currentYear));
-    const settings = storageService.getTaxSettings();
+    setHomeOffice(storageService.getHomeOfficeDeduction(activeYr));
     setTaxSettings(settings);
     setTempRate(settings.personalTaxRate.toString());
+  };
+
+  const handleYearChange = (year: number) => {
+    storageService.saveFinancialYearPreference(year);
+    setTaxSettings((prev) => ({ ...prev, financialYear: year }));
+    setHomeOffice(storageService.getHomeOfficeDeduction(year));
   };
 
   // Real-time Finnish Vero Tax & Accounting Engine
@@ -213,7 +226,7 @@ export const TaxCenter: React.FC = () => {
               onChange={(e) => handleVatPeriodChange(e.target.value as TaxSettings['vatPeriod'])}
               className="text-base sm:text-xs font-semibold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 w-full focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#003580] min-h-[44px]"
             >
-              <option value="year">Annual (Feb 28)</option>
+              <option value="year">Annual (due {annualVatDueFormatted})</option>
               <option value="quarter">Quarterly</option>
               <option value="month">Monthly</option>
               <option value="exempt">VAT Exempt (Under €20k)</option>
@@ -464,11 +477,27 @@ export const TaxCenter: React.FC = () => {
       </div>
 
       {/* 2027 Statutory Highlights */}
-      <div className="p-4 bg-[#EDF4FC]/80 border border-[#BFDBFE] rounded-2xl text-xs text-slate-700 leading-relaxed space-y-1">
-        <strong className="text-[#003580] block">Key 2027 notes for Finnish sole traders (toiminimi)</strong>
+      <div className="p-4 bg-[#EDF4FC]/80 border border-[#BFDBFE] rounded-2xl text-xs text-slate-700 leading-relaxed space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <strong className="text-[#003580]">Key 2027 notes for Finnish sole traders (toiminimi)</strong>
+          <span className="text-[11px] font-semibold text-[#003580] bg-white border border-[#BFDBFE] px-2 py-0.5 rounded-full">
+            Active tax year: {currentYear} ({formatFinnishPercent(yearRates.entrepreneurDeductionRate * 100)})
+          </span>
+        </div>
         <p>
           Entrepreneur deduction (<em>yrittäjävähennys</em>) rises from 5 % (2026) to <strong>5,5 %</strong> (2027), mileage allowance to <strong>0,58 €/km</strong>, and YEL minimum to <strong>9 758,84 €/yr</strong>. Voluntary private pension / PS contracts are no longer tax-deductible starting 1.1.2027. Note: the 18 % corporate tax rate and 25-year loss carry-forward apply only to limited companies (<em>osakeyhtiö</em>), not sole traders (still progressive personal tax and 10-year losses).
         </p>
+        {currentYear < calendarYear && (
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={() => handleYearChange(calendarYear)}
+              className="text-xs font-semibold text-[#003580] hover:underline"
+            >
+              Switch active tax year to {calendarYear} (5,5 %) →
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Guide Modal */}
@@ -476,6 +505,7 @@ export const TaxCenter: React.FC = () => {
         isOpen={isGuideOpen}
         onClose={() => setIsGuideOpen(false)}
         currentTaxRate={taxSettings.personalTaxRate}
+        financialYear={currentYear}
       />
 
       {/* Form 5 Assistant Modal */}

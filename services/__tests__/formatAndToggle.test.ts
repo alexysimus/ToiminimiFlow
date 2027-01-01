@@ -219,6 +219,7 @@ describe('View-mode toggle dirtyCount & Snapshot diff isolation', () => {
       taxSettings: {
         ...baseState.taxSettings,
         incomeMode: 'paid_only',
+        financialYear: 2026,
         updatedAt: '2027-01-02T12:00:00.000Z',
       },
       businessInfo: {
@@ -253,5 +254,41 @@ describe('View-mode toggle dirtyCount & Snapshot diff isolation', () => {
     const bizDiff = snapshotService.compareStates(baseState, bizChangedTarget);
     expect(bizDiff.totalChanges).toBe(1);
     expect(bizDiff.items[0].entityType).toBe('business');
+  });
+
+  it('saveFinancialYearPreference switches tax year without bumping dirtyCount or audit logs', () => {
+    storageService.saveTaxSettings({
+      vatPeriod: 'year',
+      personalTaxRate: 13,
+      prepaymentTaxAssessed: 0,
+      financialYear: 2026,
+      incomeMode: 'all_issued',
+    });
+    storageService.clearDirtyCount();
+    const auditBefore = storageService.getAuditLogs().length;
+
+    storageService.saveFinancialYearPreference(2027);
+    expect(storageService.getTaxSettings().financialYear).toBe(2027);
+    expect(storageService.getSyncMetadata().dirtyCount).toBe(0);
+    expect(storageService.getAuditLogs().length).toBe(auditBefore);
+
+    // Same-year no-op
+    storageService.saveFinancialYearPreference(2027);
+    expect(storageService.getSyncMetadata().dirtyCount).toBe(0);
+
+    // Available years includes both 2026 and 2027 descending
+    const years = storageService.getAvailableFinancialYears();
+    expect(years).toContain(2026);
+    expect(years).toContain(2027);
+    expect(years[0]).toBeGreaterThanOrEqual(2027);
+  });
+
+  it('isHomeOfficeConfigured distinguishes silent Tier 1 default from saved choice', () => {
+    expect(storageService.isHomeOfficeConfigured(2026)).toBe(false);
+    expect(storageService.getHomeOfficeDeduction(2026).method).toBe('tier_1');
+
+    storageService.saveHomeOfficeDeduction({ year: 2026, method: 'tier_2', actualAmount: 0 });
+    expect(storageService.isHomeOfficeConfigured(2026)).toBe(true);
+    expect(storageService.isHomeOfficeConfigured(2027)).toBe(false);
   });
 });

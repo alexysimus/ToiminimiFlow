@@ -1,18 +1,20 @@
 import React from 'react';
 import { ExternalLink, HelpCircle, ShieldCheck, CheckCircle, ArrowRight } from 'lucide-react';
 import { BottomSheet } from './ui/BottomSheet';
-import { VERO_LINKS } from '../services/veroTaxEngine';
+import { VERO_LINKS, DEFAULT_FINANCIAL_YEAR } from '../services/veroTaxEngine';
 
 interface PrepaymentGuideModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentTaxRate: number;
+  financialYear?: number;
 }
 
 export const PrepaymentGuideModal: React.FC<PrepaymentGuideModalProps> = ({
   isOpen,
   onClose,
-  currentTaxRate
+  currentTaxRate,
+  financialYear = DEFAULT_FINANCIAL_YEAR
 }) => {
   return (
     <BottomSheet
@@ -49,7 +51,7 @@ export const PrepaymentGuideModal: React.FC<PrepaymentGuideModalProps> = ({
               4 Golden Tax Rules for Sole Traders
             </h3>
             <span className="text-[11px] font-semibold text-[#003580] bg-[#EDF4FC] px-2.5 py-0.5 rounded-full">
-              Verohallinto 2027
+              Verohallinto {financialYear}
             </span>
           </div>
 

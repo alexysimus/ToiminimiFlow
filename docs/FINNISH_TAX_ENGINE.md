@@ -140,7 +140,9 @@ $$\text{Estimated Prepayments} = \text{Taxable Business Income} \times \left(\fr
 
 $$\text{Total Tax Safe Reserve} = \max(0, \text{VAT Payable}) + \text{Estimated Prepayments}$$
 
-$$\mathbf{Safe\ to\ Withdraw} = \max(0, \text{Actual Gross Cash Inflows} - \text{Direct Expenses} - \text{Total Tax Safe Reserve})$$
+$$\mathbf{Safe\ to\ Withdraw} = \max(0, \text{Collected Gross Cash} - \text{Gross Expenses Paid} - \text{Total Tax Safe Reserve})$$
+
+Where $\text{Collected Gross Cash}$ includes paid invoices (incl. VAT), net settlements (gross minus gateway fees), and grants (*starttiraha*). Unpaid invoices in accrual mode are included in Form 5 profit calculations but excluded from bank cash until marked paid.
 
 This single metric helps sole traders estimate how much money can be transferred to personal accounts as private withdrawals (*yksityisotot*).
 

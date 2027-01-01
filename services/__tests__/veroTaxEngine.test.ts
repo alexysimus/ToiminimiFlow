@@ -121,6 +121,36 @@ describe('veroTaxEngine 2026 vs 2027 statutory rules', () => {
     expect(s2027.businessResult).toBe(10000);
     expect(s2027.yrittajaVahennys).toBeCloseTo(550, 2);
     expect(s2027.taxableBusinessIncome).toBeCloseTo(9450, 2);
+    expect(s2027.actualCashCollectedGross).toBeCloseTo(12550, 2);
+  });
+
+  it('tracks actualCashCollectedGross separately for unpaid invoices in accrual mode', () => {
+    const unpaidInvoice: Invoice = { ...makeInvoice(2026, 1645), isPaid: false, paidDate: undefined };
+    const summary = veroTaxEngine.calculateLedgerSummary(
+      [unpaidInvoice],
+      [],
+      [],
+      [],
+      { year: 2026, method: 'tier_1', actualAmount: 0 },
+      { vatPeriod: 'year', personalTaxRate: 13, prepaymentTaxAssessed: 0, financialYear: 2026, incomeMode: 'all_issued' },
+      'all_issued',
+      2026,
+    );
+    expect(summary.operatingProfitNet).toBeCloseTo(1645, 2);
+    expect(summary.businessResult).toBeCloseTo(665, 2);
+    expect(summary.yrittajaVahennys).toBeCloseTo(33.25, 2);
+    expect(summary.taxableBusinessIncome).toBeCloseTo(631.75, 2);
+    expect(summary.estimatedIncomeTax).toBeCloseTo(82.1275, 2);
+    expect(summary.vatPayable).toBeCloseTo(419.48, 2);
+    expect(summary.actualCashCollectedGross).toBe(0);
+    expect(summary.safeToWithdraw).toBe(0);
+  });
+
+  it('computes home office amount using year-aware rates', () => {
+    expect(veroTaxEngine.getHomeOfficeAmount({ year: 2026, method: 'tier_1', actualAmount: 0 }, 2026)).toBe(980);
+    expect(veroTaxEngine.getHomeOfficeAmount({ year: 2027, method: 'tier_2', actualAmount: 0 }, 2027)).toBe(490);
+    expect(veroTaxEngine.getHomeOfficeAmount({ year: 2027, method: 'tier_3', actualAmount: 0 }, 2027)).toBe(245);
+    expect(veroTaxEngine.getHomeOfficeAmount({ year: 2027, method: 'actual', actualAmount: 1200 }, 2027)).toBe(1200);
   });
 
   it('uses year-matched mileage allowance when ratePerKm is omitted', () => {

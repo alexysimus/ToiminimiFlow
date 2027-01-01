@@ -88,6 +88,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
 
   useEffect(() => {
     refreshData();
+    const handleYearChanged = () => refreshData();
+    window.addEventListener('toiminimi-year-changed', handleYearChanged);
+    return () => window.removeEventListener('toiminimi-year-changed', handleYearChanged);
   }, []);
 
   const refreshData = () => {
@@ -99,6 +102,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
     if (settings.incomeMode && settings.incomeMode !== incomeMode) {
       setIncomeMode(settings.incomeMode);
     }
+  };
+
+  const handleYearChange = (year: number) => {
+    storageService.saveFinancialYearPreference(year);
+    setTaxSettings((prev) => ({ ...prev, financialYear: year }));
   };
 
   const handleIncomeModeChange = (mode: IncomeCalculationMode) => {
@@ -117,9 +125,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
 
   // Real-time Finnish Vero Tax & Accounting Engine
   const currentYear = taxSettings.financialYear || DEFAULT_FINANCIAL_YEAR;
+  const calendarYear = new Date().getFullYear();
   const yearRates = getTaxRatesForYear(currentYear);
   const mileageEntries = storageService.getMileageEntries();
   const homeOffice = storageService.getHomeOfficeDeduction(currentYear);
+  const isHomeOfficeDefault = !storageService.isHomeOfficeConfigured(currentYear) && homeOffice.method === 'tier_1';
 
   const ledgerSummary = veroTaxEngine.calculateLedgerSummary(
     invoices,
@@ -430,6 +440,25 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           </div>
         </div>
 
+        {/* Active Tax Year Advisory (when viewing a prior year) */}
+        {currentYear < calendarYear && (
+          <div className="px-3.5 py-2.5 bg-[#EDF4FC]/80 border border-[#BFDBFE] rounded-xl text-xs text-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-start sm:items-center gap-2 min-w-0">
+              <Info size={15} className="text-[#003580] shrink-0 mt-0.5 sm:mt-0" />
+              <span className="leading-relaxed">
+                Viewing <strong>Tax Year {currentYear}</strong> ({formatFinnishPercent(yearRates.entrepreneurDeductionRate * 100)} entrepreneur deduction). Your {currentYear} records stay safely under {currentYear} when you switch.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleYearChange(calendarYear)}
+              className="text-xs font-semibold text-[#003580] hover:underline shrink-0 text-left sm:text-right min-h-[32px]"
+            >
+              Switch to {calendarYear} ({formatFinnishPercent(getTaxRatesForYear(calendarYear).entrepreneurDeductionRate * 100)}) →
+            </button>
+          </div>
+        )}
+
         {/* Cash-basis pending receipt advisory */}
         {incomeMode === 'paid_only' && ledgerSummary.unpaidInvoicesCount > 0 && (
           <div className="px-3.5 py-2.5 bg-amber-50/80 border border-amber-200/80 rounded-xl text-xs text-amber-900 flex items-center justify-between gap-2">
@@ -466,20 +495,20 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
               <p className="text-xs text-slate-500">
                 {incomeMode === 'paid_only' 
                   ? `${ledgerSummary.paidInvoicesCount} paid invoices · ${ledgerSummary.settlementsCount} settlements`
-                  : `${invoices.length} invoices · ${ledgerSummary.settlementsCount} settlements`}
+                  : `${ledgerSummary.invoicesCount} invoices · ${ledgerSummary.settlementsCount} settlements`}
               </p>
             </div>
 
             {/* Card 2: Total Expenses */}
             <div className="w-[82vw] shrink-0 snap-center p-4 bg-slate-50 border border-slate-200/80 rounded-2xl space-y-1.5 shadow-2xs">
               <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block truncate">
-                Direct Expenses ({vatViewMode === 'vat_0' ? 'VAT 0%' : 'Incl. VAT'})
+                Direct Expenses ({vatViewMode === 'vat_0' ? 'VAT 0 %' : 'Incl. VAT'})
               </span>
               <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 tracking-tight">
                 {formatFinnishCurrency(displayedExpense)}
               </div>
               <p className="text-xs text-slate-500">
-                {expenses.length} receipts recorded
+                {ledgerSummary.expensesCount} receipts recorded
               </p>
             </div>
 
@@ -535,7 +564,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           {/* Card 1: Total Revenue */}
           <div className="p-4 bg-slate-50/70 border border-slate-200/70 rounded-2xl space-y-1.5 min-w-0">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block truncate">
-              Net Sales / Turnover ({vatViewMode === 'vat_0' ? 'VAT 0%' : 'Incl. VAT'})
+              Net Sales / Turnover ({vatViewMode === 'vat_0' ? 'VAT 0 %' : 'Incl. VAT'})
             </span>
             <div className="text-2xl xl:text-3xl font-bold font-mono tabular-nums text-slate-900 tracking-tight truncate">
               {formatFinnishCurrency(displayedIncome)}
@@ -543,20 +572,20 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             <p className="text-xs text-slate-500 truncate">
               {incomeMode === 'paid_only' 
                 ? `${ledgerSummary.paidInvoicesCount} paid invoices · ${ledgerSummary.settlementsCount} settlements`
-                : `${invoices.length} invoices · ${ledgerSummary.settlementsCount} settlements`}
+                : `${ledgerSummary.invoicesCount} invoices · ${ledgerSummary.settlementsCount} settlements`}
             </p>
           </div>
 
           {/* Card 2: Total Expenses */}
           <div className="p-4 bg-slate-50/70 border border-slate-200/70 rounded-2xl space-y-1.5 min-w-0">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider block truncate">
-              Direct Expenses ({vatViewMode === 'vat_0' ? 'VAT 0%' : 'Incl. VAT'})
+              Direct Expenses ({vatViewMode === 'vat_0' ? 'VAT 0 %' : 'Incl. VAT'})
             </span>
             <div className="text-2xl xl:text-3xl font-bold font-mono tabular-nums text-slate-900 tracking-tight truncate">
               {formatFinnishCurrency(displayedExpense)}
             </div>
             <p className="text-xs text-slate-500 truncate">
-              {expenses.length} receipts recorded
+              {ledgerSummary.expensesCount} receipts recorded
             </p>
           </div>
 
@@ -682,37 +711,78 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
               {/* Step 2: Additional Deductions & Tax Buffers */}
               <div className="bg-white p-4 rounded-xl border border-slate-200/70 space-y-2.5 shadow-2xs">
                 <span className="font-bold text-slate-900 block text-xs border-b border-slate-100 pb-1">
-                  2. Form 5 Deductions, Taxes & Safe Withdrawals
+                  2. Form 5 Deductions, Taxes & Cash Bridge
                 </span>
-                <div className="flex justify-between text-emerald-700">
-                  <span>Additional deductions (Driver's log {ledgerSummary.mileageKm} km + Workspace):</span>
-                  <span className="font-mono font-bold tabular-nums">- {formatFinnishCurrency(ledgerSummary.totalLisavahennykset)}</span>
+                <div className="flex justify-between gap-2 text-emerald-700">
+                  <span>Driver's log ({formatFinnishNumber(ledgerSummary.mileageKm, 0, 1)} km):</span>
+                  <span className="font-mono font-bold tabular-nums shrink-0">- {formatFinnishCurrency(ledgerSummary.mileageDeduction)}</span>
                 </div>
-                <div className="flex justify-between text-emerald-700">
+                <div className="flex justify-between gap-2 text-emerald-700">
+                  <span className="min-w-0">
+                    Workspace deduction (Työhuonevähennys)
+                    {isHomeOfficeDefault && ledgerSummary.homeOfficeDeduction > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => onNavigate(Tab.DEDUCTIONS)}
+                        className="ml-1.5 text-[11px] font-semibold text-[#003580] underline hover:text-[#002868]"
+                      >
+                        Tier 1 default · Edit
+                      </button>
+                    )}
+                    :
+                  </span>
+                  <span className="font-mono font-bold tabular-nums shrink-0">- {formatFinnishCurrency(ledgerSummary.homeOfficeDeduction)}</span>
+                </div>
+                <div className="flex justify-between gap-2 text-slate-800 font-semibold pt-1.5 border-t border-slate-100">
+                  <span>Business result before deduction:</span>
+                  <span className="font-mono tabular-nums shrink-0">{formatFinnishCurrency(ledgerSummary.businessResult)}</span>
+                </div>
+                <div className="flex justify-between gap-2 text-emerald-700">
                   <span>Automatic {formatFinnishPercent(yearRates.entrepreneurDeductionRate * 100)} Entrepreneur deduction (Yrittäjävähennys):</span>
-                  <span className="font-mono font-bold tabular-nums">- {formatFinnishCurrency(ledgerSummary.yrittajaVahennys)}</span>
+                  <span className="font-mono font-bold tabular-nums shrink-0">- {formatFinnishCurrency(ledgerSummary.yrittajaVahennys)}</span>
                 </div>
-                <div className="flex justify-between text-slate-800 font-bold pt-1.5 border-t border-slate-100">
+                <div className="flex justify-between gap-2 text-slate-900 font-bold pt-1.5 border-t border-slate-100">
                   <span>Taxable Business Income (Form 5 base):</span>
-                  <span className="font-mono tabular-nums">{formatFinnishCurrency(ledgerSummary.taxableBusinessIncome)}</span>
+                  <span className="font-mono tabular-nums shrink-0">{formatFinnishCurrency(ledgerSummary.taxableBusinessIncome)}</span>
                 </div>
-                <div className="flex justify-between text-amber-700">
-                  <span>Estimated Prepayments ({taxSettings.personalTaxRate} %):</span>
-                  <span className="font-mono font-bold tabular-nums">- {formatFinnishCurrency(ledgerSummary.estimatedIncomeTax)}</span>
+                <div className="flex justify-between gap-2 text-amber-700">
+                  <span>Estimated Prepayments ({formatFinnishPercent(taxSettings.personalTaxRate)}):</span>
+                  <span className="font-mono font-bold tabular-nums shrink-0">- {formatFinnishCurrency(ledgerSummary.estimatedIncomeTax)}</span>
                 </div>
-                <div className="flex justify-between text-blue-700">
+                <div className="flex justify-between gap-2 text-blue-700">
                   <span>VAT Balance Payable to Vero:</span>
-                  <span className="font-mono font-bold tabular-nums">- {formatFinnishCurrency(ledgerSummary.vatPayable)}</span>
+                  <span className="font-mono font-bold tabular-nums shrink-0">- {formatFinnishCurrency(ledgerSummary.vatPayable)}</span>
                 </div>
-                <div className="flex justify-between text-emerald-800 font-bold pt-2 border-t border-slate-200 bg-emerald-50/50 p-2 rounded-lg">
-                  <span>Safe to Withdraw (for private withdrawal):</span>
-                  <span className="font-mono text-sm tabular-nums">{formatFinnishCurrency(ledgerSummary.safeToWithdraw)}</span>
+
+                {/* Cash Bridge: Explains Safe to Withdraw clearly even when invoices are unpaid */}
+                <div className="pt-2 border-t border-slate-200 space-y-1.5">
+                  <div className="flex justify-between gap-2 text-slate-600 text-[11px]">
+                    <span>Cash collected in bank (paid, incl. VAT):</span>
+                    <span className="font-mono font-semibold text-slate-800 tabular-nums shrink-0">{formatFinnishCurrency(ledgerSummary.actualCashCollectedGross)}</span>
+                  </div>
+                  <div className="flex justify-between gap-2 text-slate-600 text-[11px]">
+                    <span>Expenses paid (incl. VAT):</span>
+                    <span className="font-mono font-semibold text-rose-600 tabular-nums shrink-0">- {formatFinnishCurrency(ledgerSummary.totalExpensesGross)}</span>
+                  </div>
+                  <div className="flex justify-between gap-2 text-slate-600 text-[11px]">
+                    <span>Tax Safe Reserve (Prepayments + VAT):</span>
+                    <span className="font-mono font-semibold text-slate-800 tabular-nums shrink-0">- {formatFinnishCurrency(ledgerSummary.totalTaxReserve)}</span>
+                  </div>
+                  <div className="flex justify-between gap-2 text-emerald-800 font-bold pt-2 border-t border-emerald-200/70 bg-emerald-50/70 p-2 rounded-lg">
+                    <span>Safe to Withdraw (for private withdrawal):</span>
+                    <span className="font-mono text-sm tabular-nums shrink-0">{formatFinnishCurrency(ledgerSummary.safeToWithdraw)}</span>
+                  </div>
+                  {incomeMode === 'all_issued' && ledgerSummary.unpaidInvoicesCount > 0 && (
+                    <p className="text-[11px] text-amber-800 leading-relaxed pt-0.5">
+                      {ledgerSummary.unpaidInvoicesCount} unpaid invoice(s) ({formatFinnishCurrency(ledgerSummary.unpaidGrossAmount)}) are included in profit above but excluded from bank cash until marked paid.
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
 
             <p className="text-[11px] text-slate-500 leading-relaxed italic">
-              * Note: Safe to withdraw represents your actual gross revenue minus business expenses and mandatory tax reserves (VAT + income tax buffer). Always leave the Tax Safe reserve untouched in your account for tax payments.
+              * Note: Safe to withdraw equals collected bank cash (paid invoices, settlements net of fees, and grants) minus paid expenses and your mandatory Tax Safe Reserve (VAT + income tax buffer). Always leave the Tax Safe Reserve untouched for tax deadlines.
             </p>
           </div>
         )}
@@ -1498,6 +1568,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         isOpen={isPrepaymentGuideOpen}
         onClose={() => setIsPrepaymentGuideOpen(false)}
         currentTaxRate={taxSettings.personalTaxRate}
+        financialYear={currentYear}
       />
 
       <SalesSettlementModal

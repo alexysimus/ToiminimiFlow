@@ -2,8 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { Save, Plus, Trash2, Building, ShieldCheck, CreditCard, CheckCircle2, AlertCircle, QrCode, Barcode } from 'lucide-react';
 import { BusinessInfo, BankAccount, TaxSettings } from '../types';
 import { storageService } from '../services/storageService';
-import { caretIndexAfterAlnumCount, formatFinnishIban, formatIbanForInput, sanitizeIbanInput } from '../services/formatUtils';
+import { caretIndexAfterAlnumCount, formatFinnishDate, formatFinnishIban, formatIbanForInput, sanitizeIbanInput } from '../services/formatUtils';
 import { getIbanCountry, isFinnishIban, validateBic, validateIban } from '../services/paymentCodeService';
+import { DEFAULT_FINANCIAL_YEAR, shiftWeekendToNextBusinessDay } from '../services/veroTaxEngine';
 
 const BusinessInfoForm: React.FC = () => {
   const [info, setInfo] = useState<BusinessInfo>({
@@ -22,7 +23,13 @@ const BusinessInfoForm: React.FC = () => {
   useEffect(() => {
     setInfo(storageService.getBusinessInfo());
     setTaxSettings(storageService.getTaxSettings());
+    const handleYearChanged = () => setTaxSettings(storageService.getTaxSettings());
+    window.addEventListener('toiminimi-year-changed', handleYearChanged);
+    return () => window.removeEventListener('toiminimi-year-changed', handleYearChanged);
   }, []);
+
+  const currentYear = taxSettings.financialYear || DEFAULT_FINANCIAL_YEAR;
+  const annualVatDueFormatted = formatFinnishDate(shiftWeekendToNextBusinessDay(`${currentYear + 1}-02-28`));
 
   const handleSave = () => {
     const normalizedInfo: BusinessInfo = {
@@ -46,15 +53,15 @@ const BusinessInfoForm: React.FC = () => {
 
     const savedTax = storageService.getTaxSettings();
     const taxChanged =
-      JSON.stringify(stripFields(savedTax, ['updatedAt', 'incomeMode'])) !==
-      JSON.stringify(stripFields(taxSettings, ['updatedAt', 'incomeMode']));
+      JSON.stringify(stripFields(savedTax, ['updatedAt', 'incomeMode', 'financialYear'])) !==
+      JSON.stringify(stripFields(taxSettings, ['updatedAt', 'incomeMode', 'financialYear']));
 
     if (infoChanged) {
       storageService.saveBusinessInfo(normalizedInfo);
       setInfo(normalizedInfo);
     }
     if (taxChanged) {
-      storageService.saveTaxSettings({ ...taxSettings, incomeMode: savedTax.incomeMode });
+      storageService.saveTaxSettings({ ...taxSettings, incomeMode: savedTax.incomeMode, financialYear: savedTax.financialYear });
     }
     setSaveSuccess(true);
     setTimeout(() => setSaveSuccess(false), 3000);
@@ -243,7 +250,7 @@ const BusinessInfoForm: React.FC = () => {
                 onChange={(e) => setTaxSettings({...taxSettings, vatPeriod: e.target.value as TaxSettings['vatPeriod']})}
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-base sm:text-xs text-slate-900 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#003580] min-h-[44px]"
               >
-                <option value="year">Calendar Year (Due Feb 28)</option>
+                <option value="year">Calendar Year (due {annualVatDueFormatted})</option>
                 <option value="quarter">Quarterly (Due May 12, Aug 12, Nov 12, Feb 12)</option>
                 <option value="month">Monthly (Due 12th of month + 2)</option>
                 <option value="exempt">Not VAT-registered (&lt; €20,000 threshold)</option>

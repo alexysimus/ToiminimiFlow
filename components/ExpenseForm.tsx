@@ -21,6 +21,18 @@ const ExpenseForm: React.FC = () => {
   const [isCopied, setIsCopied] = useState(false);
   const [pendingReceiptFile, setPendingReceiptFile] = useState<File | null>(null);
   const [isSavingReceipt, setIsSavingReceipt] = useState(false);
+  const [activeYear, setActiveYear] = useState<number>(
+    () => storageService.getTaxSettings().financialYear || new Date().getFullYear()
+  );
+
+  useEffect(() => {
+    const handleYearChanged = (e: Event) => {
+      const yr = (e as CustomEvent<{ year?: number }>).detail?.year;
+      setActiveYear(yr || storageService.getTaxSettings().financialYear || new Date().getFullYear());
+    };
+    window.addEventListener('toiminimi-year-changed', handleYearChanged);
+    return () => window.removeEventListener('toiminimi-year-changed', handleYearChanged);
+  }, []);
 
   const [expense, setExpense] = useState<Expense>(() => {
     const editId = localStorage.getItem('flow_edit_expense_id');
@@ -197,7 +209,7 @@ const ExpenseForm: React.FC = () => {
               {isEditingMode ? 'Edit Expense' : 'Record Business Expense'}
             </h1>
             <p className="text-xs text-slate-500 font-medium truncate">
-              Single-entry cash-basis bookkeeping (Finnish Tax Administration 2027)
+              Single-entry cash-basis bookkeeping (Finnish Tax Administration {activeYear})
             </p>
           </div>
         </div>
