@@ -3,6 +3,7 @@ import {
   MileageEntry, HomeOfficeDeduction, SalesSettlement, TaxSettings, 
   SyncMetadata, MergeResolutionResult, IncomeCalculationMode 
 } from '../types';
+import { BACKUP_APP_ID, parseAndValidateBackupJson } from './backupValidation';
 
 const INVOICE_KEY = 'toiminimi_invoices';
 const EXPENSE_KEY = 'toiminimi_expenses';
@@ -104,6 +105,18 @@ export const storageService = {
   recordBackupExported: (): void => {
     const current = storageService.getSyncMetadata();
     current.lastBackupAt = new Date().toISOString();
+    current.dirtyCount = 0;
+    localStorage.setItem(SYNC_META_KEY, JSON.stringify(current));
+    notifyStorageUpdated(current);
+  },
+
+  /**
+   * Reset a stale non-zero dirtyCount when the working ledger already matches the saved snapshot.
+   * Does not modify lastModifiedAt or auditLogs.
+   */
+  clearDirtyCount: (): void => {
+    const current = storageService.getSyncMetadata();
+    if (!current.dirtyCount) return;
     current.dirtyCount = 0;
     localStorage.setItem(SYNC_META_KEY, JSON.stringify(current));
     notifyStorageUpdated(current);
@@ -470,6 +483,7 @@ export const storageService = {
   exportAllData: (): string => {
     const syncMeta = storageService.getSyncMetadata();
     const data = {
+      app: BACKUP_APP_ID,
       schemaVersion: 2,
       appVersion: '2.1-vero-2027',
       deviceId: syncMeta.deviceId,
@@ -490,10 +504,12 @@ export const storageService = {
 
   importAllData: (jsonString: string): boolean => {
     try {
-      const data = JSON.parse(jsonString);
-      if (!data.invoices && !data.expenses && !data.customers && !data.businessInfo && !data.salesSettlements) {
-        throw new Error("Invalid backup file: Missing core bookkeeping entities.");
+      const validation = parseAndValidateBackupJson(jsonString);
+      if (!validation.valid) {
+        console.error('Import rejected:', validation.reason);
+        return false;
       }
+      const data = validation.data;
 
       // Sanitize legacy base64 in expenses if importing an older backup
       if (Array.isArray(data.expenses)) {
@@ -589,6 +605,7 @@ export const storageService = {
       return d ? JSON.parse(d) : fallback;
     };
     return {
+      app: BACKUP_APP_ID,
       invoices: parse(INVOICE_KEY, []) as Invoice[],
       expenses: parse(EXPENSE_KEY, []) as Expense[],
       salesSettlements: parse(SETTLEMENTS_KEY, []) as SalesSettlement[],
@@ -605,10 +622,11 @@ export const storageService = {
   // --- SMART MULTI-DEVICE / MULTI-PC MERGE (BY UUID + UPDATEDAT) ---
   smartMergeLedgerData: (incomingJson: string): MergeResolutionResult => {
     try {
-      const incoming = JSON.parse(incomingJson);
-      if (!incoming || typeof incoming !== 'object') {
-        throw new Error('Invalid JSON data');
+      const validation = parseAndValidateBackupJson(incomingJson);
+      if (!validation.valid) {
+        throw new Error(validation.reason);
       }
+      const incoming = validation.data;
 
       let addedCount = 0;
       let updatedCount = 0;

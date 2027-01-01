@@ -1,34 +1,65 @@
 import React, { useRef, useState, useEffect } from 'react';
-import { 
-  Download, Upload, ShieldAlert, Database, Check, CheckCircle2, 
+import {
+  Download, Upload, ShieldAlert, Database, Check, CheckCircle2,
   AlertCircle, Trash2, Bookmark, FolderOpen,
-  History, GitBranch, RotateCcw, Pin, ChevronDown, ChevronUp, 
-  Plus, Edit2, Layers, Eye
+  History, RotateCcw, Pin, ChevronDown, ChevronRight,
+  Plus, Edit2, Layers, Settings2
 } from 'lucide-react';
 import { storageService } from '../services/storageService';
 import { receiptFileService, buildDatedBackupFileName } from '../services/receiptFileService';
-import { snapshotService } from '../services/snapshotService';
-import { formatFinnishDate, formatFinnishCurrency } from '../services/formatUtils';
+import { snapshotService, MAX_UNPINNED_SNAPSHOTS, plural } from '../services/snapshotService';
+import { parseAndValidateBackupJson, MAX_BACKUP_FILE_BYTES } from '../services/backupValidation';
+import { formatFinnishDateTime, formatFinnishCurrency } from '../services/formatUtils';
 import { useArchiveFolder } from '../hooks/useArchiveFolder';
 import { ArchiveFolderBadge } from './ui/ArchiveFolderBadge';
 import { SyncMetadata, LedgerSnapshot, SnapshotDiffSummary } from '../types';
 
-const DataBackup: React.FC = () => {
+const VISIBLE_SNAPSHOT_LIMIT = 5;
+
+interface DataBackupProps {
+  onOpenSnapshotModal?: () => void;
+}
+
+type ConfirmAction =
+  | { type: 'restore'; snapshot: LedgerSnapshot }
+  | { type: 'delete_snapshot'; snapshot: LedgerSnapshot }
+  | { type: 'purge_deleted' }
+  | { type: 'clear_browser' };
+
+const DataBackup: React.FC<DataBackupProps> = ({ onOpenSnapshotModal }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const refreshSeqRef = useRef(0);
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
   const [syncMeta, setSyncMeta] = useState<SyncMetadata>(() => storageService.getSyncMetadata());
   const { status: archiveStatus, layoutInfo: archiveLayout, activeYear } = useArchiveFolder();
   const linkedFolder = archiveStatus.dirName;
-  
+
   // Version History State
   const [snapshots, setSnapshots] = useState<LedgerSnapshot[]>([]);
+  const [headSnapshot, setHeadSnapshot] = useState<LedgerSnapshot | null>(null);
   const [expandedSnapshotId, setExpandedSnapshotId] = useState<string | null>(null);
   const [workingDiff, setWorkingDiff] = useState<SnapshotDiffSummary | null>(null);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  const [historyFilter, setHistoryFilter] = useState<'all' | 'pinned'>('all');
+  const [showAllSnapshots, setShowAllSnapshots] = useState(false);
 
-  // Smart Merge Modal State
+  // Import Review Modal State
   const [pendingImportContent, setPendingImportContent] = useState<string | null>(null);
   const [importDiffSummary, setImportDiffSummary] = useState<SnapshotDiffSummary | null>(null);
+  const [importBadgeText, setImportBadgeText] = useState<string | null>(null);
+
+  // In-App Confirmation Modal State
+  const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
+  const [alsoClearHistory, setAlsoClearHistory] = useState(false);
+
+  const showStatus = (text: string, type: 'success' | 'error', ms: number = 4500) => {
+    setStatusMessage({ text, type });
+    if (ms > 0) {
+      window.setTimeout(() => {
+        setStatusMessage((curr) => (curr?.text === text ? null : curr));
+      }, ms);
+    }
+  };
 
   useEffect(() => {
     refreshState();
@@ -41,20 +72,32 @@ const DataBackup: React.FC = () => {
   }, []);
 
   const refreshState = async () => {
-    setSyncMeta(storageService.getSyncMetadata());
-    
+    const seq = ++refreshSeqRef.current;
+    const currentMeta = storageService.getSyncMetadata();
+    setSyncMeta(currentMeta);
+
     setIsLoadingHistory(true);
     try {
-      const [list, diff] = await Promise.all([
+      const [list, head, diff] = await Promise.all([
         snapshotService.listSnapshots(),
+        snapshotService.getHeadSnapshot(),
         snapshotService.computeWorkingDiff()
       ]);
+      if (seq !== refreshSeqRef.current) return;
       setSnapshots(list);
+      setHeadSnapshot(head);
       setWorkingDiff(diff);
+
+      // Heal stale dirtyCount if working data already matches the saved snapshot
+      if (diff.totalChanges === 0 && currentMeta.dirtyCount > 0) {
+        storageService.clearDirtyCount();
+      }
     } catch (e) {
       console.warn('Failed to refresh history:', e);
     } finally {
-      setIsLoadingHistory(false);
+      if (seq === refreshSeqRef.current) {
+        setIsLoadingHistory(false);
+      }
     }
   };
 
@@ -63,17 +106,16 @@ const DataBackup: React.FC = () => {
     const res = await receiptFileService.writeBackupToFolder(activeYear, data);
     if (res.success) {
       refreshState();
-      setStatusMessage({
-        text: `Unencrypted JSON backup saved to ${res.relativePath || res.fileName} (and toiminimi_latest_backup.json).`,
-        type: 'success',
-      });
+      showStatus(
+        `Unencrypted backup saved to ${res.relativePath || res.fileName}.`,
+        'success'
+      );
     } else {
-      setStatusMessage({
-        text: 'Could not write to Archive Folder. Reconnect the folder or use Download Copy (.json).',
-        type: 'error',
-      });
+      showStatus(
+        'Could not write to Archive Folder. Reconnect the folder or use Download Copy (.json).',
+        'error'
+      );
     }
-    setTimeout(() => setStatusMessage(null), 4500);
   };
 
   const handleExport = () => {
@@ -86,129 +128,130 @@ const DataBackup: React.FC = () => {
     link.click();
     URL.revokeObjectURL(url);
     refreshState();
-    setStatusMessage({ text: 'Unencrypted local backup (.json) downloaded to your device.', type: 'success' });
-    setTimeout(() => setStatusMessage(null), 4000);
+    showStatus('Unencrypted backup (.json) downloaded to your device.', 'success', 4000);
+  };
+
+  const openImportReviewFromText = (rawText: string, sourceLabel: string) => {
+    const validation = parseAndValidateBackupJson(rawText);
+    if (!validation.valid) {
+      showStatus(validation.reason, 'error', 6000);
+      return;
+    }
+
+    const currentState = storageService.getRawLedgerState();
+    const diff = snapshotService.compareStates(currentState, validation.data);
+    setPendingImportContent(rawText);
+    setImportDiffSummary(diff);
+    setImportBadgeText(
+      validation.isMarkedBackup
+        ? `Verified Toiminimi Flow backup (${sourceLabel})`
+        : `Older backup format recognized (${sourceLabel})`
+    );
   };
 
   const handleSelectImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    e.target.value = '';
+
+    if (file.size > MAX_BACKUP_FILE_BYTES) {
+      showStatus('This file is too large (maximum backup size is 10 MB).', 'error', 6000);
+      return;
+    }
 
     const reader = new FileReader();
-    reader.onload = async (event) => {
-      const content = event.target?.result as string;
-      try {
-        const parsed = JSON.parse(content);
-        const currentState = storageService.getRawLedgerState();
-        const diff = snapshotService.compareStates(currentState, parsed);
-
-        setPendingImportContent(content);
-        setImportDiffSummary(diff);
-      } catch {
-        setStatusMessage({ text: 'Error: The selected file is not a valid JSON backup.', type: 'error' });
+    reader.onload = (event) => {
+      const content = event.target?.result;
+      if (typeof content !== 'string') {
+        showStatus('Could not read the selected file.', 'error', 5000);
+        return;
       }
+      openImportReviewFromText(content, file.name);
+    };
+    reader.onerror = () => {
+      showStatus('Could not read the selected file.', 'error', 5000);
     };
     reader.readAsText(file);
-    // Reset file input so user can pick the same file again if desired
-    e.target.value = '';
   };
 
   const handleExecuteMerge = async (mode: 'smart_merge' | 'replace') => {
     if (!pendingImportContent) return;
 
     try {
-      // 1. Auto-save safety snapshot of current data before modifying
       await snapshotService.createSnapshot({
-        note: `Auto-saved before ${mode === 'smart_merge' ? 'Smart Merge' : 'Data Restore'}`,
-        tag: 'auto_safety'
+        note: `Safety copy before ${mode === 'smart_merge' ? 'Smart Merge' : 'replacing data'}`,
+        tag: 'auto_safety',
+        updateHead: false
       });
 
       if (mode === 'smart_merge') {
         const res = storageService.smartMergeLedgerData(pendingImportContent);
         await snapshotService.createSnapshot({
-          note: `Smart Merge completed (+${res.addedCount} added, ~${res.updatedCount} updated)`,
+          note: `Merged backup (+${res.addedCount} added, ~${res.updatedCount} updated)`,
           tag: 'merged'
         });
-        setStatusMessage({ 
-          text: `Smart Merge successful: combined ${res.addedCount} new and ${res.updatedCount} updated records without overwriting local changes!`, 
-          type: 'success' 
-        });
+        showStatus(
+          `Smart Merge complete: ${res.addedCount} added, ${res.updatedCount} updated.`,
+          'success'
+        );
       } else {
-        storageService.importAllData(pendingImportContent);
+        const ok = storageService.importAllData(pendingImportContent);
+        if (!ok) {
+          showStatus('Import failed: backup file could not be loaded.', 'error', 6000);
+          return;
+        }
         await snapshotService.createSnapshot({
-          note: 'Restored from imported JSON backup archive',
+          note: 'Replaced data from backup file',
           tag: 'imported'
         });
-        setStatusMessage({ text: 'Data restored successfully! Current state updated.', type: 'success' });
+        showStatus('Backup restored. Your previous data is saved in Version History.', 'success');
       }
 
       setPendingImportContent(null);
       setImportDiffSummary(null);
+      setImportBadgeText(null);
       refreshState();
     } catch (e: any) {
-      setStatusMessage({ text: 'Import failed: ' + (e?.message || 'Unknown error'), type: 'error' });
+      showStatus('Import failed: ' + (e?.message || 'Unknown error'), 'error', 6000);
     }
   };
 
-  const handleSyncFromFolder = async () => {
+  const handleLoadLatestFromFolder = async () => {
     if (!linkedFolder) return;
     const financialYear = storageService.getTaxSettings().financialYear || new Date().getFullYear();
-    setStatusMessage({ text: `Checking linked folder "${linkedFolder}" for backups...`, type: 'success' });
-    
+    showStatus(`Checking "${linkedFolder}" for your latest backup...`, 'success', 2000);
+
     const res = await receiptFileService.readLatestBackupFromFolder(financialYear);
     if (res.success && res.content) {
-      try {
-        const parsed = JSON.parse(res.content);
-        const currentState = storageService.getRawLedgerState();
-        const diff = snapshotService.compareStates(currentState, parsed);
-        setPendingImportContent(res.content);
-        setImportDiffSummary(diff);
-        setStatusMessage({ text: `Loaded backup "${res.relativePath || res.fileName}" for review.`, type: 'success' });
-      } catch {
-        setStatusMessage({ text: 'Found backup file in folder, but content is invalid JSON.', type: 'error' });
-      }
+      openImportReviewFromText(res.content, res.relativePath || res.fileName || 'Archive Folder');
     } else {
-      setStatusMessage({ 
-        text: `No backup found in "${linkedFolder}" (checked ${financialYear}/05_Backups/, 05_Backups/, and root). Save a snapshot first.`, 
-        type: 'error' 
-      });
-      setTimeout(() => setStatusMessage(null), 4500);
+      showStatus(
+        `No backup found in "${linkedFolder}" (checked ${financialYear}/05_Backups/, 05_Backups/, and root).`,
+        'error'
+      );
     }
   };
 
-  const handleSaveWorkingSnapshot = async () => {
+  const handleSaveSnapshotClick = async () => {
+    if (onOpenSnapshotModal) {
+      onOpenSnapshotModal();
+      return;
+    }
     try {
       const snap = await snapshotService.createSnapshot({
-        note: 'Manual Snapshot from Backup view',
         tag: 'manual',
         syncToFolder: archiveStatus.state === 'connected'
       });
-      setStatusMessage({
-        text: archiveStatus.state === 'connected'
-          ? `Snapshot #${snap.shortHash} saved to Version History and ${archiveLayout.backupsPath}.`
-          : `Snapshot #${snap.shortHash} saved to Version History!`,
-        type: 'success'
-      });
+      showStatus(
+        archiveStatus.state === 'connected'
+          ? `Saved "${snap.note}" and copied to ${archiveLayout.backupsPath}.`
+          : `Saved "${snap.note}" to Version History.`,
+        'success',
+        3500
+      );
       refreshState();
-      setTimeout(() => setStatusMessage(null), 3500);
-    } catch (e) {
-      setStatusMessage({ text: 'Failed to create snapshot.', type: 'error' });
-    }
-  };
-
-  const handleRestoreSnapshot = async (snap: LedgerSnapshot) => {
-    if (confirm(`Restore ledger to snapshot #${snap.shortHash} ("${snap.note}")?\n\nAn automatic safety snapshot of your current state will be saved first so no work is lost.`)) {
-      const res = await snapshotService.restoreSnapshot(snap.id);
-      if (res.success) {
-        setStatusMessage({ 
-          text: `Restored to snapshot #${snap.shortHash}! ${res.autoSafetySnapshotId ? '(Current state auto-saved to history).' : ''}`, 
-          type: 'success' 
-        });
-        refreshState();
-        setTimeout(() => setStatusMessage(null), 4000);
-      } else {
-        setStatusMessage({ text: 'Restore failed: ' + res.error, type: 'error' });
-      }
+    } catch {
+      showStatus('Could not save snapshot. Please try again.', 'error');
     }
   };
 
@@ -227,78 +270,133 @@ const DataBackup: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
-  const handlePurgeTombstones = () => {
-    if (confirm('Permanently remove deleted records (tombstones) from local browser memory?')) {
+  const handleConfirmExecute = async () => {
+    if (!confirmAction) return;
+    const action = confirmAction;
+    setConfirmAction(null);
+
+    if (action.type === 'restore') {
+      const res = await snapshotService.restoreSnapshot(action.snapshot.id);
+      if (res.success) {
+        showStatus(
+          res.autoSafetySnapshotId
+            ? `Restored "${action.snapshot.note}". Safety copy saved in Version History.`
+            : `Restored "${action.snapshot.note}".`,
+          'success',
+          4000
+        );
+        refreshState();
+      } else {
+        showStatus('Restore failed: ' + (res.error || 'Unknown error'), 'error');
+      }
+    } else if (action.type === 'delete_snapshot') {
+      const ok = await snapshotService.deleteSnapshot(action.snapshot.id);
+      if (ok) {
+        if (expandedSnapshotId === action.snapshot.id) setExpandedSnapshotId(null);
+        showStatus('Removed snapshot from Version History.', 'success', 3000);
+        refreshState();
+      } else {
+        showStatus('Could not delete snapshot.', 'error');
+      }
+    } else if (action.type === 'purge_deleted') {
       const purged = storageService.purgeTombstones();
       refreshState();
-      setStatusMessage({ text: `Cleaned ${purged} deleted record(s) from local browser storage.`, type: 'success' });
-      setTimeout(() => setStatusMessage(null), 3500);
-    }
-  };
-
-  const handleClearAllLocal = () => {
-    if (confirm('WARNING: Clear ALL local accounting records on this device?\n\nOnly do this on a shared or public computer. Your historical snapshots and backup files remain safe.')) {
+      showStatus(
+        `Cleaned up ${purged} deleted ${plural(purged, 'record')} from this browser.`,
+        'success',
+        3500
+      );
+    } else if (action.type === 'clear_browser') {
       storageService.clearAllLocalData();
+      if (alsoClearHistory) {
+        await snapshotService.clearAllSnapshots();
+      }
+      setAlsoClearHistory(false);
       refreshState();
-      setStatusMessage({ text: 'Local device records cleared.', type: 'success' });
-      setTimeout(() => setStatusMessage(null), 3000);
+      showStatus(
+        alsoClearHistory
+          ? 'Cleared active data and Version History from this browser.'
+          : 'Cleared active data from this browser. Version History was kept.',
+        'success',
+        4000
+      );
     }
   };
 
-  const hasWorkingChanges = workingDiff && workingDiff.totalChanges > 0;
+  const hasWorkingChanges = Boolean(workingDiff && workingDiff.totalChanges > 0);
+  const workingCount = workingDiff?.totalChanges || 0;
+  const pinnedCount = snapshots.filter((s) => s.isPinned).length;
+  const activeFilter = historyFilter === 'pinned' && pinnedCount === 0 ? 'all' : historyFilter;
+  const filteredSnapshots = activeFilter === 'pinned'
+    ? snapshots.filter((s) => s.isPinned)
+    : snapshots;
+  const visibleSnapshots = showAllSnapshots
+    ? filteredSnapshots
+    : filteredSnapshots.slice(0, VISIBLE_SNAPSHOT_LIMIT);
+  const hiddenCount = Math.max(0, filteredSnapshots.length - visibleSnapshots.length);
 
   return (
     <div className="max-w-4xl mx-auto space-y-4 md:space-y-6 animate-fadeIn pb-16">
       {/* Header */}
       <div className="pb-3 border-b border-slate-200">
         <span className="text-[10px] font-bold text-[#003580] uppercase tracking-wider block">
-          Local-First Architecture & Version Control
+          Private &amp; Stored on This Device
         </span>
         <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-          Backup, Version History & Receipts
+          Backup &amp; Export
         </h1>
-        <p className="text-xs text-slate-500 mt-0.5">
-          Git-like checkpointing: All financial records stay 100% on your device with immutable version history.
+        <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+          Your bookkeeping stays on this device. Save snapshots before big changes, or download a backup file to keep a safe copy.
         </p>
       </div>
 
       {statusMessage && (
-        <div className={`p-3.5 rounded-2xl border text-xs font-semibold flex items-center space-x-2 animate-in fade-in shadow-2xs ${
-          statusMessage.type === 'success' 
-            ? 'bg-emerald-50 border-emerald-200 text-emerald-800' 
-            : 'bg-rose-50 border-rose-200 text-rose-800'
-        }`}>
-          {statusMessage.type === 'success' ? <CheckCircle2 size={16} className="text-emerald-600 shrink-0" /> : <AlertCircle size={16} className="text-rose-600 shrink-0" />}
-          <span>{statusMessage.text}</span>
+        <div
+          className={`p-3.5 rounded-2xl border text-xs font-semibold flex items-start space-x-2 animate-in fade-in shadow-2xs ${
+            statusMessage.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-rose-50 border-rose-200 text-rose-800'
+          }`}
+          role="status"
+        >
+          {statusMessage.type === 'success' ? (
+            <CheckCircle2 size={16} className="text-emerald-600 shrink-0 mt-0.5" />
+          ) : (
+            <AlertCircle size={16} className="text-rose-600 shrink-0 mt-0.5" />
+          )}
+          <span className="leading-snug">{statusMessage.text}</span>
         </div>
       )}
 
-      {/* 1. Working Ledger Status & Quick Snapshot Card */}
+      {/* 1. Current Data & Save Snapshot Card */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div className="flex items-center space-x-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#003580] text-white flex items-center justify-center shrink-0 shadow-2xs">
+            <div className={`w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0 shadow-2xs ${
+              hasWorkingChanges ? 'bg-amber-500' : 'bg-[#003580]'
+            }`}>
               <Database size={18} />
             </div>
             <div className="min-w-0">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#003580] block">
-                Local-First Working Tree (Schema v{syncMeta.schemaVersion})
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+                Current Data
               </span>
-              <h3 className="text-base font-bold text-slate-900 tracking-tight truncate">
-                {hasWorkingChanges 
-                  ? `${workingDiff.totalChanges} Unsaved Change(s)` 
-                  : `Working Ledger Up to Date (#${syncMeta.headShortHash || 'baseline'})`}
-              </h3>
+              <h2 className="text-base font-bold text-slate-900 tracking-tight truncate">
+                {hasWorkingChanges
+                  ? `${workingCount} unsaved ${plural(workingCount, 'change')}`
+                  : 'All changes saved'}
+              </h2>
             </div>
           </div>
 
-          <div className="flex items-center space-x-2 self-start sm:self-auto">
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
             <button
-              onClick={handleSaveWorkingSnapshot}
+              type="button"
+              onClick={handleSaveSnapshotClick}
               disabled={!hasWorkingChanges}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center space-x-1.5 min-h-[38px] shadow-2xs ${
-                hasWorkingChanges 
-                  ? 'bg-[#003580] hover:bg-[#002868] text-white active:scale-95' 
+              className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center space-x-1.5 min-h-[44px] sm:min-h-[38px] shadow-2xs ${
+                hasWorkingChanges
+                  ? 'bg-[#003580] hover:bg-[#002868] text-white active:scale-95'
                   : 'bg-slate-100 text-slate-400 cursor-not-allowed'
               }`}
             >
@@ -308,245 +406,365 @@ const DataBackup: React.FC = () => {
 
             {linkedFolder && (
               <button
-                onClick={handleSyncFromFolder}
-                className="px-3 py-1.5 bg-[#EDF4FC] hover:bg-blue-100/70 text-[#003580] text-xs font-semibold rounded-xl border border-blue-200/70 transition flex items-center space-x-1 min-h-[38px]"
-                title="Check connected folder for newer backup files"
+                type="button"
+                onClick={handleLoadLatestFromFolder}
+                className="px-3 py-2 bg-[#EDF4FC] hover:bg-blue-100/70 text-[#003580] text-xs font-semibold rounded-xl border border-blue-200/70 transition flex items-center space-x-1.5 min-h-[44px] sm:min-h-[38px]"
+                title="Load the newest backup file from your connected folder"
               >
-                <RotateCcw size={13} />
-                <span>Sync from Folder</span>
+                <FolderOpen size={13} />
+                <span>Load Latest Backup</span>
               </button>
             )}
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl space-y-1">
-            <span className="text-slate-400 font-medium block text-[11px]">Device Identifier</span>
-            <span className="font-mono font-bold text-slate-800 block truncate">{syncMeta.deviceId}</span>
-          </div>
-
-          <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl space-y-1">
-            <span className="text-slate-400 font-medium block text-[11px]">Last Modified</span>
-            <span className="font-mono font-bold text-slate-800 block truncate">
-              {formatFinnishDate(syncMeta.lastModifiedAt)}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl space-y-0.5">
+            <span className="text-slate-500 font-medium block text-[11px]">Last Saved</span>
+            <span className="font-mono font-bold text-slate-800 block">
+              {headSnapshot ? formatFinnishDateTime(headSnapshot.createdAt) : 'Not saved yet'}
             </span>
           </div>
 
-          <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl space-y-1">
-            <span className="text-slate-400 font-medium block text-[11px]">Latest Checkpoint</span>
-            <span className="font-mono font-bold text-slate-800 block truncate">
-              {syncMeta.headShortHash ? `#${syncMeta.headShortHash}` : 'None'}
+          <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl space-y-0.5">
+            <span className="text-slate-500 font-medium block text-[11px]">Last Edited</span>
+            <span className="font-mono font-bold text-slate-800 block">
+              {formatFinnishDateTime(syncMeta.lastModifiedAt)}
             </span>
           </div>
         </div>
       </div>
 
-      {/* 2. Version History & Audit Trail Timeline */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center shrink-0">
-              <History size={18} />
+      {/* 2. Compact Version History */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div className="p-5 sm:px-6 sm:py-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100">
+          <div className="flex items-center space-x-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center shrink-0">
+              <History size={17} />
             </div>
-            <div>
+            <div className="min-w-0">
               <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700 block">
-                Git-Like Immutable Checkpoints
+                Saved Restore Points
               </span>
-              <h3 className="text-base font-bold text-slate-900 tracking-tight">
+              <h2 className="text-base font-bold text-slate-900 tracking-tight truncate">
                 Version History ({snapshots.length})
-              </h3>
+              </h2>
             </div>
           </div>
-          <span className="text-xs text-slate-400 font-medium hidden sm:inline">
-            Saved in IndexedDB (0MB localStorage used)
-          </span>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            {pinnedCount > 0 && (
+              <div className="inline-flex bg-slate-100 p-0.5 rounded-lg text-[11px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHistoryFilter('all');
+                    setShowAllSnapshots(false);
+                  }}
+                  className={`px-2.5 py-1 rounded-md transition min-h-[30px] ${
+                    activeFilter === 'all'
+                      ? 'bg-white text-slate-900 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHistoryFilter('pinned');
+                    setShowAllSnapshots(false);
+                  }}
+                  className={`px-2.5 py-1 rounded-md transition min-h-[30px] ${
+                    activeFilter === 'pinned'
+                      ? 'bg-white text-amber-800 shadow-2xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Pinned ({pinnedCount})
+                </button>
+              </div>
+            )}
+            <span className="text-[11px] text-slate-400 font-medium hidden sm:inline">
+              Stored privately in this browser
+            </span>
+          </div>
         </div>
 
-        {isLoadingHistory ? (
-          <div className="py-8 text-center text-slate-400 space-y-2">
+        {isLoadingHistory && snapshots.length === 0 ? (
+          <div className="py-10 text-center text-slate-400 space-y-2">
             <div className="w-5 h-5 border-2 border-purple-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
             <p className="text-xs">Loading version history...</p>
           </div>
         ) : snapshots.length === 0 ? (
-          <div className="py-8 text-center text-slate-400 space-y-1.5 border border-dashed border-slate-200 rounded-2xl">
-            <GitBranch size={24} className="mx-auto text-slate-300" />
-            <p className="font-semibold text-slate-700 text-xs">No snapshots saved yet.</p>
-            <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
-              Click "Save Snapshot" in the top header or above to create your first restore checkpoint.
-            </p>
+          <div className="p-8 text-center text-slate-500 space-y-3">
+            <History size={24} className="mx-auto text-slate-300" />
+            <div className="space-y-1">
+              <p className="font-semibold text-slate-800 text-xs">No snapshots saved yet.</p>
+              <p className="text-[11px] text-slate-500 max-w-sm mx-auto">
+                Save your first snapshot so you can always go back if you make a mistake.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleSaveSnapshotClick}
+              className="px-4 py-2 bg-[#003580] hover:bg-[#002868] text-white text-xs font-semibold rounded-xl transition min-h-[44px] inline-flex items-center gap-1.5 shadow-2xs"
+            >
+              <Bookmark size={14} />
+              <span>Save First Snapshot</span>
+            </button>
           </div>
         ) : (
-          <div className="space-y-3">
-            {snapshots.map((snap) => {
-              const isExpanded = expandedSnapshotId === snap.id;
-              return (
-                <div 
-                  key={snap.id}
-                  className={`rounded-2xl border transition-all duration-200 overflow-hidden ${
-                    isExpanded 
-                      ? 'border-purple-300 bg-purple-50/20 shadow-xs' 
-                      : 'border-slate-200/80 bg-white hover:border-slate-300'
-                  }`}
-                >
-                  {/* Snapshot Row Header */}
-                  <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex items-center space-x-2">
-                        <span className="font-mono font-bold text-xs bg-slate-100 text-slate-800 px-2 py-0.5 rounded-md border border-slate-200/80">
-                          #{snap.shortHash}
-                        </span>
-
-                        {snap.tag === 'milestone' || snap.isPinned ? (
-                          <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-bold text-[10px] uppercase">
-                            ★ Milestone
-                          </span>
-                        ) : snap.tag === 'auto_safety' ? (
-                          <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 font-medium text-[10px]">
-                            Auto-Safety
-                          </span>
-                        ) : snap.tag === 'merged' ? (
-                          <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium text-[10px]">
-                            Merged
-                          </span>
-                        ) : null}
-
-                        <span className="text-slate-400 font-mono text-[11px]">
-                          {formatFinnishDate(snap.createdAt)}
-                        </span>
-                      </div>
-
-                      <h4 className="font-semibold text-slate-900 truncate text-sm">
-                        {snap.note}
-                      </h4>
-
-                      <div className="flex items-center space-x-3 text-[11px] text-slate-500 font-mono">
-                        <span>Turnover: {formatFinnishCurrency(snap.kpiSummary.netTurnover)}</span>
-                        <span>·</span>
-                        <span className="text-emerald-700 font-semibold">
-                          Safe: {formatFinnishCurrency(snap.kpiSummary.safeToWithdraw)}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex items-center space-x-1.5 shrink-0 self-end sm:self-auto">
+          <>
+            <div className="divide-y divide-slate-100">
+              {visibleSnapshots.map((snap) => {
+                const isExpanded = expandedSnapshotId === snap.id;
+                const isCurrentHead = headSnapshot?.id === snap.id;
+                return (
+                  <div
+                    key={snap.id}
+                    className={`transition-colors ${
+                      isExpanded ? 'bg-purple-50/30' : 'hover:bg-slate-50/70'
+                    }`}
+                  >
+                    {/* Compact Row */}
+                    <div className="px-4 sm:px-6 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                       <button
+                        type="button"
                         onClick={() => setExpandedSnapshotId(isExpanded ? null : snap.id)}
-                        className="px-2.5 py-1.5 bg-slate-50 hover:bg-slate-100 text-slate-700 rounded-lg border border-slate-200 font-medium flex items-center space-x-1 min-h-[34px]"
-                        title="View changes included in this snapshot"
+                        className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1 text-left py-1"
+                        aria-expanded={isExpanded}
                       >
-                        <Eye size={13} />
-                        <span className="hidden md:inline">Compare</span>
-                        {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-                      </button>
-
-                      <button
-                        onClick={() => handleTogglePin(snap.id)}
-                        className={`p-1.5 rounded-lg border transition min-h-[34px] min-w-[34px] flex items-center justify-center ${
-                          snap.isPinned 
-                            ? 'bg-amber-100 text-amber-800 border-amber-300' 
-                            : 'bg-slate-50 text-slate-400 hover:text-slate-700 border-slate-200'
-                        }`}
-                        title={snap.isPinned ? "Unpin milestone" : "Pin as milestone"}
-                      >
-                        <Pin size={14} className={snap.isPinned ? "fill-amber-600" : ""} />
-                      </button>
-
-                      <button
-                        onClick={() => handleDownloadSnapshotJson(snap)}
-                        className="p-1.5 bg-slate-50 hover:bg-slate-100 text-slate-700 rounded-lg border border-slate-200 transition min-h-[34px] min-w-[34px] flex items-center justify-center"
-                        title="Download snapshot JSON"
-                      >
-                        <Download size={14} />
-                      </button>
-
-                      <button
-                        onClick={() => handleRestoreSnapshot(snap)}
-                        className="px-3 py-1.5 bg-[#003580] hover:bg-[#002868] text-white rounded-lg font-semibold transition flex items-center space-x-1 min-h-[34px] shadow-2xs active:scale-95"
-                        title="Restore ledger to this snapshot"
-                      >
-                        <RotateCcw size={13} />
-                        <span>Restore</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Expanded Diff Viewer */}
-                  {isExpanded && (
-                    <div className="p-4 bg-slate-50 border-t border-slate-200/80 space-y-3 animate-fadeIn text-xs">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold uppercase tracking-wider text-slate-500 text-[10px]">
-                          Snapshot Details & Delta
+                        <span className="text-slate-400 shrink-0 mt-0.5 sm:mt-0">
+                          {isExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                         </span>
-                        <div className="flex items-center space-x-1.5 font-mono text-[10px] font-bold">
-                          <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                            +{snap.diffSummary.addedCount} added
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
-                            ~{snap.diffSummary.modifiedCount} modified
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800">
-                            -{snap.diffSummary.deletedCount} deleted
-                          </span>
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                            <span className="font-semibold text-slate-900 truncate max-w-full">
+                              {snap.note}
+                            </span>
+                            {isCurrentHead && (
+                              <span className="px-1.5 py-0.5 rounded bg-blue-50 text-[#003580] border border-blue-200/70 font-bold text-[10px] shrink-0">
+                                Current
+                              </span>
+                            )}
+                            {snap.isPinned && (
+                              <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-bold text-[10px] shrink-0">
+                                Pinned
+                              </span>
+                            )}
+                            {snap.tag === 'auto_safety' && (
+                              <span className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-medium text-[10px] shrink-0">
+                                Safety copy
+                              </span>
+                            )}
+                            {snap.tag === 'merged' && (
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium text-[10px] shrink-0">
+                                Merged
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-slate-500 font-mono">
+                            <span>{formatFinnishDateTime(snap.createdAt)}</span>
+                            <span className="text-slate-300">·</span>
+                            <span>{formatFinnishCurrency(snap.kpiSummary.netTurnover)}</span>
+                            {(snap.diffSummary.addedCount > 0 ||
+                              snap.diffSummary.modifiedCount > 0 ||
+                              snap.diffSummary.deletedCount > 0) && (
+                              <>
+                                <span className="text-slate-300">·</span>
+                                <span className="inline-flex items-center gap-1 font-bold">
+                                  {snap.diffSummary.addedCount > 0 && (
+                                    <span className="text-emerald-700">+{snap.diffSummary.addedCount}</span>
+                                  )}
+                                  {snap.diffSummary.modifiedCount > 0 && (
+                                    <span className="text-amber-700">~{snap.diffSummary.modifiedCount}</span>
+                                  )}
+                                  {snap.diffSummary.deletedCount > 0 && (
+                                    <span className="text-rose-700">-{snap.diffSummary.deletedCount}</span>
+                                  )}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </button>
+
+                      {/* Primary Row Action */}
+                      <div className="flex items-center gap-1.5 shrink-0 pl-6 sm:pl-0">
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePin(snap.id)}
+                          className={`p-2 rounded-lg border transition min-h-[40px] min-w-[40px] sm:min-h-[32px] sm:min-w-[32px] flex items-center justify-center ${
+                            snap.isPinned
+                              ? 'bg-amber-100 text-amber-800 border-amber-300'
+                              : 'bg-white text-slate-400 hover:text-slate-700 border-slate-200'
+                          }`}
+                          title={snap.isPinned ? 'Unpin' : 'Pin to keep'}
+                          aria-label={snap.isPinned ? 'Unpin snapshot' : 'Pin snapshot to keep'}
+                        >
+                          <Pin size={13} className={snap.isPinned ? 'fill-amber-600' : ''} />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setConfirmAction({ type: 'restore', snapshot: snap })}
+                          className="px-3 py-1.5 bg-[#003580] hover:bg-[#002868] text-white rounded-lg font-semibold transition flex items-center gap-1 min-h-[40px] sm:min-h-[32px] shadow-2xs active:scale-95"
+                          title="Go back to this saved state"
+                        >
+                          <RotateCcw size={12} />
+                          <span>Restore</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Expanded Details Drawer */}
+                    {isExpanded && (
+                      <div className="px-4 sm:px-6 pb-4 pt-2 border-t border-purple-100/80 bg-slate-50/80 space-y-3 animate-fadeIn text-xs">
+                        {/* KPI strip */}
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                          <div className="p-2 bg-white rounded-lg border border-slate-200/70">
+                            <span className="text-slate-400 block">Net sales</span>
+                            <span className="font-mono font-bold text-slate-800">
+                              {formatFinnishCurrency(snap.kpiSummary.netTurnover)}
+                            </span>
+                          </div>
+                          <div className="p-2 bg-white rounded-lg border border-slate-200/70">
+                            <span className="text-slate-400 block">Safe to withdraw</span>
+                            <span className="font-mono font-bold text-emerald-700">
+                              {formatFinnishCurrency(snap.kpiSummary.safeToWithdraw)}
+                            </span>
+                          </div>
+                          <div className="p-2 bg-white rounded-lg border border-slate-200/70">
+                            <span className="text-slate-400 block">Invoices</span>
+                            <span className="font-mono font-bold text-slate-800">
+                              {snap.kpiSummary.invoiceCount}
+                            </span>
+                          </div>
+                          <div className="p-2 bg-white rounded-lg border border-slate-200/70">
+                            <span className="text-slate-400 block">Expenses</span>
+                            <span className="font-mono font-bold text-slate-800">
+                              {snap.kpiSummary.expenseCount}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Itemized changes */}
+                        <div className="space-y-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-bold uppercase tracking-wider text-slate-500 text-[10px]">
+                              What changed
+                            </span>
+                            <span className="font-mono text-[10px] text-slate-400">
+                              ID: #{snap.shortHash}
+                            </span>
+                          </div>
+
+                          {snap.diffSummary.items.length === 0 ? (
+                            <p className="text-slate-500 italic text-[11px]">
+                              No individual item changes recorded for this save.
+                            </p>
+                          ) : (
+                            <div className="space-y-1 max-h-48 overflow-y-auto">
+                              {snap.diffSummary.items.map((it, idx) => (
+                                <div
+                                  key={`${it.id}-${idx}`}
+                                  className="p-2 bg-white rounded-lg border border-slate-200/70 flex items-center justify-between gap-2 text-xs"
+                                >
+                                  <div className="flex items-center space-x-2 min-w-0">
+                                    {it.changeType === 'added' && <Plus size={12} className="text-emerald-600 shrink-0" />}
+                                    {it.changeType === 'modified' && <Edit2 size={12} className="text-amber-600 shrink-0" />}
+                                    {it.changeType === 'deleted' && <Trash2 size={12} className="text-rose-600 shrink-0" />}
+                                    <span className="font-semibold text-slate-800 truncate">{it.title}</span>
+                                    {it.subtitle && (
+                                      <span className="text-slate-400 text-[11px] truncate hidden sm:inline">
+                                        ({it.subtitle})
+                                      </span>
+                                    )}
+                                  </div>
+                                  {it.amountDelta !== undefined && it.amountDelta !== 0 && (
+                                    <span className="font-mono font-bold text-slate-700 shrink-0 text-[11px]">
+                                      {it.amountDelta > 0 ? '+' : ''}{formatFinnishCurrency(it.amountDelta)}
+                                    </span>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Secondary Actions */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadSnapshotJson(snap)}
+                              className="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg font-medium flex items-center gap-1.5 min-h-[40px] sm:min-h-[32px]"
+                            >
+                              <Download size={13} />
+                              <span>Download (.json)</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleTogglePin(snap.id)}
+                              className="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg font-medium flex items-center gap-1.5 min-h-[40px] sm:min-h-[32px]"
+                            >
+                              <Pin size={13} />
+                              <span>{snap.isPinned ? 'Unpin' : 'Pin to keep'}</span>
+                            </button>
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={Boolean(snap.isPinned)}
+                            onClick={() => setConfirmAction({ type: 'delete_snapshot', snapshot: snap })}
+                            className={`px-3 py-1.5 rounded-lg font-medium flex items-center gap-1.5 min-h-[40px] sm:min-h-[32px] ${
+                              snap.isPinned
+                                ? 'text-slate-300 cursor-not-allowed'
+                                : 'text-rose-600 hover:bg-rose-50'
+                            }`}
+                            title={snap.isPinned ? 'Unpin before deleting' : 'Delete this snapshot'}
+                          >
+                            <Trash2 size={13} />
+                            <span>Delete</span>
+                          </button>
                         </div>
                       </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
 
-                      {snap.diffSummary.items.length === 0 ? (
-                        <p className="text-slate-400 italic text-[11px]">No entity deltas recorded for this commit.</p>
-                      ) : (
-                        <div className="space-y-1.5 max-h-48 overflow-y-auto">
-                          {snap.diffSummary.items.map((it, idx) => (
-                            <div 
-                              key={`${it.id}-${idx}`}
-                              className="p-2 bg-white rounded-lg border border-slate-200/70 flex items-center justify-between text-xs"
-                            >
-                              <div className="flex items-center space-x-2 min-w-0">
-                                {it.changeType === 'added' && <Plus size={12} className="text-emerald-600 shrink-0" />}
-                                {it.changeType === 'modified' && <Edit2 size={12} className="text-amber-600 shrink-0" />}
-                                {it.changeType === 'deleted' && <Trash2 size={12} className="text-rose-600 shrink-0" />}
-                                <span className="font-semibold text-slate-800 truncate">{it.title}</span>
-                                {it.subtitle && <span className="text-slate-400 text-[11px] truncate">({it.subtitle})</span>}
-                              </div>
-                              {it.amountDelta !== undefined && (
-                                <span className="font-mono font-bold text-slate-700 shrink-0">
-                                  {it.amountDelta > 0 ? '+' : ''}{formatFinnishCurrency(it.amountDelta)}
-                                </span>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+            {filteredSnapshots.length > VISIBLE_SNAPSHOT_LIMIT && (
+              <div className="px-4 py-2.5 border-t border-slate-100 bg-slate-50/50 text-center">
+                <button
+                  type="button"
+                  onClick={() => setShowAllSnapshots((prev) => !prev)}
+                  className="text-xs font-semibold text-[#003580] hover:underline min-h-[36px] px-3"
+                >
+                  {showAllSnapshots
+                    ? 'Show fewer'
+                    : `Show ${hiddenCount} older ${plural(hiddenCount, 'snapshot')}`}
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
 
-      {/* 3. Unified Shared Archive Folder Connector */}
-      <ArchiveFolderBadge
-        variant="full"
-        onStatusFeedback={(text, type) => {
-          setStatusMessage({ text, type });
-          setTimeout(() => setStatusMessage(null), 4500);
-        }}
-      />
-
-      {/* 4. Export & Import JSON Backup */}
+      {/* 3. Export & Import JSON Backup */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-        {/* Export Card */}
         <div className="p-5 sm:p-6 bg-white rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between space-y-4">
           <div className="space-y-2">
             <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#003580] flex items-center justify-center">
               <Download size={20} />
             </div>
-            <h4 className="font-bold text-slate-900 text-sm">
+            <h3 className="font-bold text-slate-900 text-sm">
               {archiveStatus.state === 'connected' ? 'Save or Download Backup (.json)' : 'Download Backup (.json)'}
-            </h4>
+            </h3>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Unencrypted local JSON archive (<code>toiminimi-backup_YYYY-MM-DD.json</code>) containing all invoices, receipts, tax settings, and mileage records. Store it in a private folder.
+              Unencrypted local file (<code>toiminimi-backup_YYYY-MM-DD.json</code>) containing all invoices, expenses, tax settings, and mileage logs. Keep it in a private folder.
             </p>
           </div>
           <div className="space-y-2">
@@ -560,7 +778,7 @@ const DataBackup: React.FC = () => {
                 <span>Save to {archiveLayout.backupsPath}</span>
               </button>
             )}
-            <button 
+            <button
               type="button"
               onClick={handleExport}
               className={`w-full py-2.5 active:scale-[0.98] rounded-xl text-xs font-semibold transition min-h-[44px] flex items-center justify-center space-x-1.5 ${
@@ -575,55 +793,125 @@ const DataBackup: React.FC = () => {
           </div>
         </div>
 
-        {/* Restore Card */}
         <div className="p-5 sm:p-6 bg-white rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between space-y-4">
           <div className="space-y-2">
             <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
               <Upload size={20} />
             </div>
-            <h4 className="font-bold text-slate-900 text-sm">Restore from Backup</h4>
+            <h3 className="font-bold text-slate-900 text-sm">Restore from Backup</h3>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Restore previously exported records. Supports Smart Merge to combine offline edits from another device.
+              Import a saved Toiminimi Flow backup file. Files are checked automatically before anything changes, and Smart Merge combines edits from another device safely.
             </p>
           </div>
           <div>
-            <button 
+            <button
+              type="button"
               onClick={() => fileInputRef.current?.click()}
               className="w-full py-2.5 bg-white border border-slate-200 hover:bg-slate-50 active:scale-[0.98] rounded-xl text-xs font-semibold text-slate-700 shadow-2xs transition min-h-[44px] flex items-center justify-center space-x-1.5"
             >
               <Upload size={15} />
-              <span>Select Backup File</span>
+              <span>Choose Backup File</span>
             </button>
-            <input 
-              type="file" 
-              ref={fileInputRef} 
-              className="hidden" 
-              accept=".json"
+            <input
+              type="file"
+              ref={fileInputRef}
+              className="hidden"
+              accept=".json,application/json"
               onChange={handleSelectImportFile}
             />
           </div>
         </div>
       </div>
 
+      {/* 4. Shared Archive Folder Connector */}
+      <ArchiveFolderBadge
+        variant="full"
+        onStatusFeedback={(text, type) => showStatus(text, type, 4500)}
+      />
+
+      {/* 5. Statutory 6-Year Retention Reminder */}
+      <div className="flex items-start bg-amber-50 p-4 rounded-2xl border border-amber-200/80 space-x-3">
+        <ShieldAlert className="text-amber-700 shrink-0 mt-0.5" size={20} />
+        <div className="space-y-1 min-w-0">
+          <h4 className="font-bold text-amber-800 text-xs uppercase tracking-wider">
+            6-Year Record Keeping Rule (Kirjanpitolaki)
+          </h4>
+          <p className="text-xs text-amber-900/80 leading-relaxed">
+            Under Finnish accounting law (Kirjanpitolaki 1336/1997), sole traders must keep accounting records and receipts for at least <strong>6 years</strong> from the end of the financial year.
+          </p>
+        </div>
+      </div>
+
+      {/* 6. Advanced & Cleanup (Collapsed by Default) */}
+      <details className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs group">
+        <summary className="px-5 py-3.5 cursor-pointer list-none flex items-center justify-between text-xs font-semibold text-slate-600 hover:text-slate-900 min-h-[44px]">
+          <span className="flex items-center gap-2">
+            <Settings2 size={15} className="text-slate-400" />
+            <span>Advanced &amp; Cleanup</span>
+          </span>
+          <ChevronDown size={15} className="text-slate-400 transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="px-5 pb-5 pt-3 border-t border-slate-100 space-y-4 text-xs">
+          <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl flex flex-wrap items-center justify-between gap-2">
+            <span className="text-slate-500">Device ID</span>
+            <span className="font-mono text-[11px] font-semibold text-slate-700 break-all">
+              {syncMeta.deviceId}
+            </span>
+          </div>
+
+          <p className="text-[11px] text-slate-500 leading-relaxed">
+            Version History keeps up to {MAX_UNPINNED_SNAPSHOTS} unpinned snapshots automatically. Pinned snapshots are never removed.
+          </p>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+            <button
+              type="button"
+              onClick={() => setConfirmAction({ type: 'purge_deleted' })}
+              className="text-left text-slate-600 hover:text-slate-900 font-medium flex items-center gap-1.5 hover:underline min-h-[40px]"
+            >
+              <Trash2 size={14} className="shrink-0" />
+              <span>Clean up deleted item history</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setAlsoClearHistory(false);
+                setConfirmAction({ type: 'clear_browser' });
+              }}
+              className="text-left text-rose-600 hover:text-rose-700 font-semibold flex items-center gap-1.5 hover:underline min-h-[40px]"
+            >
+              <RotateCcw size={14} className="shrink-0" />
+              <span>Clear data from this browser</span>
+            </button>
+          </div>
+        </div>
+      </details>
+
       {/* Smart Merge Selection Modal */}
       {pendingImportContent && importDiffSummary && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-fadeIn">
           <div className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 space-y-4 shadow-2xl border border-slate-200">
-            <div className="flex items-center space-x-3">
+            <div className="flex items-start space-x-3">
               <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                <GitBranch size={20} />
+                <CheckCircle2 size={20} />
               </div>
-              <div>
-                <h3 className="text-base font-bold text-slate-900">Backup File Detected</h3>
-                <p className="text-xs text-slate-500">
-                  {importDiffSummary.totalChanges} difference(s) found between this device and the backup file.
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-slate-900">Backup Ready to Import</h3>
+                {importBadgeText && (
+                  <p className="text-[11px] font-semibold text-emerald-700 truncate">
+                    {importBadgeText}
+                  </p>
+                )}
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {importDiffSummary.totalChanges} {plural(importDiffSummary.totalChanges, 'difference')} found between this device and the backup file.
                 </p>
               </div>
             </div>
 
             <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-xs">
-              <span className="font-semibold text-slate-700 block">How would you like to apply this data?</span>
-              
+              <span className="font-semibold text-slate-700 block">How would you like to apply this file?</span>
+
               <div className="space-y-2">
                 <button
                   type="button"
@@ -637,8 +925,8 @@ const DataBackup: React.FC = () => {
                     <span className="font-bold text-slate-900 block group-hover:text-emerald-800">
                       Smart Merge (Recommended)
                     </span>
-                    <span className="text-slate-500 text-[11px] block">
-                      Combines new records from both devices using UUID matching. No offline edits are lost.
+                    <span className="text-slate-500 text-[11px] block leading-snug">
+                      Keeps the newest version of each invoice, expense, and setting from both devices. Nothing is overwritten blindly.
                     </span>
                   </div>
                 </button>
@@ -653,10 +941,10 @@ const DataBackup: React.FC = () => {
                   </div>
                   <div>
                     <span className="font-bold text-slate-900 block group-hover:text-rose-800">
-                      Replace This Device's Data
+                      Replace This Device&apos;s Data
                     </span>
-                    <span className="text-slate-500 text-[11px] block">
-                      Overwrites local data with the backup file. Current state is auto-saved as a safety snapshot.
+                    <span className="text-slate-500 text-[11px] block leading-snug">
+                      Overwrites current data with the backup file. A safety copy is saved in Version History first.
                     </span>
                   </div>
                 </button>
@@ -669,8 +957,9 @@ const DataBackup: React.FC = () => {
                 onClick={() => {
                   setPendingImportContent(null);
                   setImportDiffSummary(null);
+                  setImportBadgeText(null);
                 }}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition"
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition min-h-[40px]"
               >
                 Cancel
               </button>
@@ -679,37 +968,95 @@ const DataBackup: React.FC = () => {
         </div>
       )}
 
-      {/* 5. Statutory 6-Year Retention Reminder */}
-      <div className="flex items-start bg-amber-50 p-4 rounded-2xl border border-amber-200/80 space-x-3">
-        <ShieldAlert className="text-amber-700 shrink-0 mt-0.5" size={20} />
-        <div className="space-y-1 min-w-0">
-          <h5 className="font-bold text-amber-800 text-xs uppercase tracking-wider">Statutory 6-Year Retention Rule (Kirjanpitolaki)</h5>
-          <p className="text-xs text-amber-900/80 leading-relaxed">
-            Under Finnish accounting law (Kirjanpitolaki 1336/1997), sole traders must preserve accounting records and receipts for at least <strong>6 years</strong> from the end of the financial year.
-          </p>
+      {/* In-App Confirmation Modal (replaces native confirm dialogs) */}
+      {confirmAction && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-fadeIn">
+          <div className="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-2xl border border-slate-200 text-xs">
+            {confirmAction.type === 'restore' && (
+              <>
+                <h3 className="text-base font-bold text-slate-900">Restore this snapshot?</h3>
+                <p className="text-slate-600 leading-relaxed">
+                  Go back to <strong>{confirmAction.snapshot.note}</strong> ({formatFinnishDateTime(confirmAction.snapshot.createdAt)})?
+                </p>
+                <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-3">
+                  If you have unsaved edits, a safety copy will be saved in Version History automatically first.
+                </p>
+              </>
+            )}
+
+            {confirmAction.type === 'delete_snapshot' && (
+              <>
+                <h3 className="text-base font-bold text-slate-900">Delete snapshot?</h3>
+                <p className="text-slate-600 leading-relaxed">
+                  Remove <strong>{confirmAction.snapshot.note}</strong> ({formatFinnishDateTime(confirmAction.snapshot.createdAt)}) from Version History? Your current bookkeeping data will not be changed.
+                </p>
+              </>
+            )}
+
+            {confirmAction.type === 'purge_deleted' && (
+              <>
+                <h3 className="text-base font-bold text-slate-900">Clean up deleted item history?</h3>
+                <p className="text-slate-600 leading-relaxed">
+                  This permanently removes markers for previously deleted items to free browser storage.
+                </p>
+                <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3 leading-snug">
+                  If you merge an older backup from another device later, deleted items could reappear. Only run this after your other devices are synced.
+                </p>
+              </>
+            )}
+
+            {confirmAction.type === 'clear_browser' && (
+              <>
+                <h3 className="text-base font-bold text-slate-900">Clear data from this browser?</h3>
+                <p className="text-slate-600 leading-relaxed">
+                  This removes your active invoices, expenses, customers, and settings from this browser. Download a backup file first if you still need them.
+                </p>
+                <label className="flex items-start gap-2.5 p-3 bg-rose-50 border border-rose-200 rounded-xl cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={alsoClearHistory}
+                    onChange={(e) => setAlsoClearHistory(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded text-rose-600 focus:ring-rose-600 shrink-0"
+                  />
+                  <span className="text-[11px] text-rose-900 leading-snug">
+                    <strong>Also delete Version History from this browser</strong>
+                    <span className="block text-rose-800/80 mt-0.5">
+                      Recommended on shared or public computers so saved snapshots cannot be viewed by the next person.
+                    </span>
+                  </span>
+                </label>
+              </>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmAction(null)}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl transition min-h-[44px] sm:min-h-[38px]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmExecute}
+                className={`px-4 py-2 text-white font-semibold rounded-xl transition min-h-[44px] sm:min-h-[38px] ${
+                  confirmAction.type === 'restore'
+                    ? 'bg-[#003580] hover:bg-[#002868]'
+                    : 'bg-rose-600 hover:bg-rose-700'
+                }`}
+              >
+                {confirmAction.type === 'restore'
+                  ? 'Restore'
+                  : confirmAction.type === 'delete_snapshot'
+                    ? 'Delete'
+                    : confirmAction.type === 'purge_deleted'
+                      ? 'Clean Up'
+                      : 'Clear Data'}
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
-
-      {/* 6. Storage Maintenance Actions */}
-      <div className="pt-2 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-2">
-        <button
-          onClick={handlePurgeTombstones}
-          className="text-slate-500 hover:text-slate-800 transition flex items-center space-x-1 hover:underline min-h-[32px]"
-          title="Clean up deleted records"
-        >
-          <Trash2 size={13} />
-          <span>Purge Deleted Records (Tombstones)</span>
-        </button>
-
-        <button
-          onClick={handleClearAllLocal}
-          className="text-slate-400 hover:text-rose-600 transition flex items-center space-x-1 hover:underline min-h-[32px]"
-          title="Wipe local browser data on shared PC"
-        >
-          <RotateCcw size={13} />
-          <span>Clear Local Device Data (Shared PC)</span>
-        </button>
-      </div>
+      )}
     </div>
   );
 };

@@ -94,7 +94,7 @@ const App: React.FC = () => {
       case Tab.EXPENSE: return <ExpenseForm key={refreshKey} />;
       case Tab.CUSTOMERS: return <CustomerManager key={refreshKey} />;
       case Tab.BUSINESS: return <BusinessInfoForm key={refreshKey} />;
-      case Tab.BACKUP: return <DataBackup key={refreshKey} />;
+      case Tab.BACKUP: return <DataBackup key={refreshKey} onOpenSnapshotModal={() => setIsSnapshotModalOpen(true)} />;
       default: return <Dashboard key={refreshKey} onNavigate={handleTabSelect} />;
     }
   };
@@ -201,7 +201,7 @@ const App: React.FC = () => {
               tab={Tab.BACKUP} 
               icon={Database} 
               label="Backup & Export" 
-              badge={syncMeta.dirtyCount > 0 ? `${syncMeta.dirtyCount} unsaved` : undefined} 
+              badge={syncMeta.dirtyCount > 0 ? `${syncMeta.dirtyCount}` : undefined} 
             />
           </nav>
 
@@ -264,12 +264,13 @@ const App: React.FC = () => {
               <span className="hidden sm:inline">Tax Guide</span>
             </button>
 
-            {/* Global Quick Snapshot Pill Trigger (IDE / Git Commit Paradigm) */}
+            {/* Global Quick Snapshot Pill Trigger */}
             {syncMeta.dirtyCount > 0 ? (
               <button
                 onClick={() => setIsSnapshotModalOpen(true)}
                 className="px-3 sm:px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 active:scale-95 text-white text-xs font-semibold rounded-xl shadow-xs transition-all duration-200 flex items-center space-x-1.5 min-h-[40px]"
-                title={`${syncMeta.dirtyCount} unsaved change(s). Click to save a snapshot checkpoint.`}
+                title={`${syncMeta.dirtyCount} unsaved edit(s). Click to review and save a snapshot.`}
+                aria-label={`Save Snapshot (${syncMeta.dirtyCount} unsaved)`}
               >
                 <Bookmark size={15} className="shrink-0" />
                 <span className="hidden sm:inline">Save Snapshot</span>
@@ -282,13 +283,10 @@ const App: React.FC = () => {
               <button
                 onClick={() => setIsSnapshotModalOpen(true)}
                 className="px-2.5 sm:px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition flex items-center space-x-1.5 min-h-[40px]"
-                title="All changes saved. Click to inspect snapshot or version history."
+                title="All changes saved. Click to view snapshot history."
               >
                 <Check size={14} className="text-emerald-600 shrink-0" />
                 <span className="hidden sm:inline">Saved</span>
-                {syncMeta.headShortHash ? (
-                  <span className="font-mono text-slate-500 text-[11px]">#{syncMeta.headShortHash}</span>
-                ) : null}
               </button>
             )}
 
@@ -468,7 +466,7 @@ const App: React.FC = () => {
         currentTaxRate={13.0}
       />
 
-      {/* Global Quick Snapshot Modal (Git-Like Restore Checkpoints) */}
+      {/* Global Quick Snapshot Modal */}
       <QuickSnapshotModal
         isOpen={isSnapshotModalOpen}
         onClose={() => setIsSnapshotModalOpen(false)}

@@ -190,10 +190,11 @@ To prevent visual clutter and awkward compound translations:
    - Do NOT force Finnish translations onto generic UI controls where English is universally understood by creators and developers.
 2. **Finnish Reserved Strictly for Statutory / Tax Concepts**:
    - Finnish terminology is preserved where it directly relates to legal, accounting, or governmental compliance (e.g., `OmaVero`, `ALV`, `Form 5 / Lomake 5`, `Y-tunnus`, `Viitenumero`, `YEL`, `Starttiraha`, `Maksuperuste`).
-3. **Dynamic State-Driven Actions (IDE / Git Paradigm)**:
-   - Action buttons like `Save Snapshot` behave dynamically like a modern IDE or Git commit trigger:
-     - **Dirty State (`dirtyCount > 0`)**: Visually prominent, highlighted with change counter (e.g., `Save Snapshot · 3`) and interactive.
-     - **Clean State (`dirtyCount === 0`)**: Calm, non-intrusive status indicator (e.g., `✓ Saved · #7f3a9c`), preventing redundant empty snapshot triggers.
+3. **Dynamic State-Driven Actions**:
+   - Action buttons like `Save Snapshot` reflect real change state in plain English without exposing Git jargon (`HEAD`, commit hashes, tombstones):
+     - **Dirty State (`dirtyCount > 0`)**: Visually prominent with a compact numeric counter (e.g., `Save Snapshot 3` in header, compact `3` pill in sidebar to prevent label truncation).
+     - **Clean State (`dirtyCount === 0`)**: Calm status indicator (`Saved`) without redundant technical hashes.
+   - **Compact Version History**: Shows the 5 most recent snapshots as slim expandable rows with SFS 4175 date + time (`d.m.yyyy klo HH.mm`), smart plain-English summaries, `All` / `Pinned` filter chips, and a `Show N older snapshots` toggle. Secondary actions (`Pin to keep`, `Download (.json)`, `Delete`) live inside the expanded row.
 
 ## 8. Cross-OS Compatibility (iOS, Android, Windows, macOS, Linux)
 

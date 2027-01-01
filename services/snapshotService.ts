@@ -1,31 +1,78 @@
 /**
  * snapshotService.ts
  * 
- * Git-Like Ledger Snapshot, Version History & Diff Engine for Toiminimi Flow.
+ * Local Ledger Snapshot, Version History & Diff Engine for Toiminimi Flow.
  * 
- * Philosophy:
- * 1. Working Tree = localStorage: Lightning-fast, synchronous 0ms local reads/writes.
- * 2. Version History = IndexedDB (toiminimi_snapshots_db): Stores up to 100 immutable
- *    snapshots without consuming the browser's ~5MB localStorage quota.
- * 3. Deterministic Diff Engine: Computes exact added (+), modified (~), and deleted (-)
- *    records and financial KPI deltas across any two points in time.
- * 4. Zero Data Loss: Restoring or importing always takes an automatic safety snapshot
- *    before touching the active working ledger.
+ * Architecture:
+ * 1. Active ledger = localStorage (fast synchronous local reads/writes).
+ * 2. Version History = IndexedDB (toiminimi_snapshots_db): Keeps up to 50 unpinned
+ *    snapshots plus unlimited pinned milestones without using localStorage quota.
+ * 3. Deterministic Diff Engine: Computes added (+), modified (~), and deleted (-)
+ *    records (including per-year homeOffice deductions) and KPI deltas.
+ * 4. Zero Data Loss: Restoring, reverting, or importing saves a single safety copy
+ *    first, while headSnapshotId tracks the true active baseline.
  */
 
-import { storageService } from './storageService';
+import { storageService, normalizeHomeOfficeMap } from './storageService';
 import { receiptFileService } from './receiptFileService';
 import { veroTaxEngine } from './veroTaxEngine';
 import { calculateInvoiceTotals } from './invoiceCalculations';
 import { 
   LedgerSnapshot, SnapshotDiffSummary, EntityDiffItem, SnapshotKpiSummary,
   Invoice, Expense, SalesSettlement, MileageEntry, HomeOfficeDeduction, 
-  Customer, TaxSettings, BusinessInfo
+  Customer, TaxSettings
 } from '../types';
 
 const DB_NAME = 'toiminimi_snapshots_db';
 const DB_VERSION = 1;
 const STORE_NAME = 'snapshots';
+export const MAX_UNPINNED_SNAPSHOTS = 50;
+
+/**
+ * Simple singular/plural formatter for plain-English UI copy.
+ */
+export const plural = (count: number, singular: string, pluralForm?: string): string => {
+  return count === 1 ? singular : (pluralForm || `${singular}s`);
+};
+
+/**
+ * Build a readable default note for a snapshot based on its computed diff.
+ */
+export const buildAutoSummaryNote = (diff: Pick<SnapshotDiffSummary, 'totalChanges' | 'addedCount' | 'modifiedCount' | 'deletedCount' | 'items'>): string => {
+  if (diff.totalChanges === 0) {
+    return 'Saved copy (no changes)';
+  }
+  if (diff.items.length === 1) {
+    const only = diff.items[0];
+    const verb =
+      only.changeType === 'added'
+        ? 'added'
+        : only.changeType === 'deleted'
+          ? 'deleted'
+          : 'updated';
+    return `${only.title} ${verb}`;
+  }
+  const parts: string[] = [];
+  if (diff.addedCount > 0) parts.push(`${diff.addedCount} added`);
+  if (diff.modifiedCount > 0) parts.push(`${diff.modifiedCount} updated`);
+  if (diff.deletedCount > 0) parts.push(`${diff.deletedCount} deleted`);
+  return `${diff.totalChanges} ${plural(diff.totalChanges, 'change')} (${parts.join(', ')})`;
+};
+
+/**
+ * Pure helper: return IDs of oldest unpinned snapshots exceeding `maxUnpinned`.
+ * Pinned snapshots are never returned for pruning.
+ */
+export const selectSnapshotsToPrune = (
+  snapshots: Pick<LedgerSnapshot, 'id' | 'createdAt' | 'isPinned'>[],
+  maxUnpinned: number = MAX_UNPINNED_SNAPSHOTS
+): string[] => {
+  const unpinnedSorted = snapshots
+    .filter((s) => !s.isPinned)
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  if (unpinnedSorted.length <= maxUnpinned) return [];
+  return unpinnedSorted.slice(maxUnpinned).map((s) => s.id);
+};
 
 // Helper: Open IndexedDB for Snapshots
 const openSnapshotDB = (): Promise<IDBDatabase> => {
@@ -122,11 +169,24 @@ export const snapshotService = {
   },
 
   /**
-   * Get the most recent HEAD snapshot
+   * Get the most recent snapshot by timestamp
    */
   getLatestSnapshot: async (): Promise<LedgerSnapshot | null> => {
     const list = await snapshotService.listSnapshots();
     return list.length > 0 ? list[0] : null;
+  },
+
+  /**
+   * Get the active baseline snapshot matching syncMeta.headSnapshotId,
+   * falling back to the newest snapshot if the ID is unset or deleted.
+   */
+  getHeadSnapshot: async (): Promise<LedgerSnapshot | null> => {
+    const syncMeta = storageService.getSyncMetadata();
+    if (syncMeta.headSnapshotId) {
+      const head = await snapshotService.getSnapshotById(syncMeta.headSnapshotId);
+      if (head) return head;
+    }
+    return snapshotService.getLatestSnapshot();
   },
 
   /**
@@ -324,6 +384,39 @@ export const snapshotService = {
       });
     }
 
+    // 8. Home Office / Workspace Deduction (per year, ignoring updatedAt timestamp)
+    const baseHomeMap = normalizeHomeOfficeMap(baseState?.homeOffice);
+    const targetHomeMap = normalizeHomeOfficeMap(targetState?.homeOffice);
+    const homeYears = Array.from(new Set([...Object.keys(baseHomeMap), ...Object.keys(targetHomeMap)])).sort();
+    const HOME_TIER_LABELS: Record<string, string> = {
+      tier_1: 'Over 50% (980 €)',
+      tier_2: 'Regular up to 50% (490 €)',
+      tier_3: 'Occasional (245 €)',
+      actual: 'Actual costs',
+    };
+    for (const yearKey of homeYears) {
+      const yr = Number(yearKey);
+      const baseEntry = baseHomeMap[yr];
+      const targetEntry = targetHomeMap[yr];
+      const baseClean = stripVolatileKeys(baseEntry as any, ['updatedAt']);
+      const targetClean = stripVolatileKeys(targetEntry as any, ['updatedAt']);
+      if (JSON.stringify(baseClean) !== JSON.stringify(targetClean)) {
+        const changeType = !baseEntry ? 'added' : !targetEntry ? 'deleted' : 'modified';
+        const activeEntry = targetEntry || baseEntry;
+        const subtitle =
+          activeEntry?.method === 'actual'
+            ? `Actual costs (${activeEntry.actualAmount || 0} €)`
+            : HOME_TIER_LABELS[activeEntry?.method || ''] || activeEntry?.method;
+        items.push({
+          entityType: 'homeOffice',
+          changeType,
+          id: `homeOffice-${yr}`,
+          title: `Workspace deduction (${yr})`,
+          subtitle,
+        });
+      }
+    }
+
     const addedCount = items.filter(i => i.changeType === 'added').length;
     const modifiedCount = items.filter(i => i.changeType === 'modified').length;
     const deletedCount = items.filter(i => i.changeType === 'deleted').length;
@@ -358,22 +451,22 @@ export const snapshotService = {
   },
 
   /**
-   * Compare active working ledger (localStorage) against latest HEAD snapshot
+   * Compare active working ledger (localStorage) against the active HEAD baseline snapshot
    */
   computeWorkingDiff: async (): Promise<SnapshotDiffSummary> => {
     const currentState = storageService.getRawLedgerState();
-    const latestSnapshot = await snapshotService.getLatestSnapshot();
+    const headSnapshot = await snapshotService.getHeadSnapshot();
 
-    if (!latestSnapshot) {
+    if (!headSnapshot) {
       // No snapshot exists yet: treat baseline as empty
       return snapshotService.compareStates(
-        { invoices: [], expenses: [], salesSettlements: [], mileageEntries: [], customers: [] },
+        { invoices: [], expenses: [], salesSettlements: [], mileageEntries: [], customers: [], homeOffice: {} },
         currentState
       );
     }
 
     try {
-      const basePayload = JSON.parse(latestSnapshot.payload);
+      const basePayload = JSON.parse(headSnapshot.payload);
       return snapshotService.compareStates(basePayload, currentState);
     } catch {
       return snapshotService.compareStates({}, currentState);
@@ -381,16 +474,17 @@ export const snapshotService = {
   },
 
   /**
-   * Commit a new LedgerSnapshot (Git commit equivalent)
+   * Save a new LedgerSnapshot into IndexedDB and prune old unpinned snapshots past MAX_UNPINNED_SNAPSHOTS.
    */
   createSnapshot: async (options?: {
     note?: string;
     tag?: LedgerSnapshot['tag'];
     isPinned?: boolean;
     syncToFolder?: boolean;
+    updateHead?: boolean;
   }): Promise<LedgerSnapshot> => {
     const rawState = storageService.getRawLedgerState();
-    const latestSnapshot = await snapshotService.getLatestSnapshot();
+    const headSnapshot = await snapshotService.getHeadSnapshot();
     const diff = await snapshotService.computeWorkingDiff();
     const kpi = calculateStateKpis(
       rawState.invoices,
@@ -409,9 +503,9 @@ export const snapshotService = {
     const snapshot: LedgerSnapshot = {
       id,
       shortHash,
-      parentSnapshotId: latestSnapshot?.id,
+      parentSnapshotId: headSnapshot?.id,
       createdAt: now,
-      note: options?.note?.trim() || `Snapshot #${shortHash} (${diff.totalChanges} changes)`,
+      note: options?.note?.trim() || buildAutoSummaryNote(diff),
       tag: options?.tag || 'manual',
       isPinned: Boolean(options?.isPinned),
       deviceId: rawState.syncMeta.deviceId,
@@ -436,13 +530,32 @@ export const snapshotService = {
       req.onerror = () => reject(req.error);
     });
 
+    // Enforce retention cap on oldest unpinned snapshots (pinned milestones are never pruned)
+    const allSnapshots = await snapshotService.listSnapshots();
+    const toPrune = selectSnapshotsToPrune(allSnapshots, MAX_UNPINNED_SNAPSHOTS).filter(
+      (pruneId) => pruneId !== snapshot.id && pruneId !== headSnapshot?.id
+    );
+    if (toPrune.length > 0) {
+      await new Promise<void>((resolve) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        for (const pruneId of toPrune) {
+          store.delete(pruneId);
+        }
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+      });
+    }
+
     // Update SyncMetadata in localStorage and trigger real-time storage event
-    storageService.updateSyncMetadata({
-      headSnapshotId: snapshot.id,
-      headShortHash: snapshot.shortHash,
-      lastBackupAt: snapshot.createdAt,
-      dirtyCount: 0
-    });
+    if (options?.updateHead !== false) {
+      storageService.updateSyncMetadata({
+        headSnapshotId: snapshot.id,
+        headShortHash: snapshot.shortHash,
+        lastBackupAt: snapshot.createdAt,
+        dirtyCount: 0
+      });
+    }
 
     // Write copy to connected folder if requested and linked
     if (options?.syncToFolder) {
@@ -450,17 +563,21 @@ export const snapshotService = {
       await receiptFileService.writeBackupToFolder(financialYear, snapshot.payload, snapshot.createdAt);
     }
 
-    storageService.addAuditLog('snapshot', 'tax', 'create', `Created snapshot #${snapshot.shortHash}: ${snapshot.note}`);
+    storageService.addAuditLog('snapshot', 'tax', 'create', `Saved snapshot #${snapshot.shortHash}: ${snapshot.note}`);
 
     return snapshot;
   },
 
   /**
-   * Safe Time-Travel Restore:
-   * If current working ledger has unsaved changes, automatically takes an auto_safety
-   * snapshot first so user never loses uncommitted edits!
+   * Safe Restore:
+   * Saves one auto_safety copy of unsaved edits before restoring, preserves the user's
+   * active incomeMode preference, and points headSnapshotId directly to the restored snapshot
+   * (no duplicate "Restored to..." full-state copy).
    */
-  restoreSnapshot: async (snapshotId: string): Promise<{
+  restoreSnapshot: async (
+    snapshotId: string,
+    options?: { safetyNote?: string }
+  ): Promise<{
     success: boolean;
     error?: string;
     autoSafetySnapshotId?: string;
@@ -472,14 +589,16 @@ export const snapshotService = {
 
     const syncMeta = storageService.getSyncMetadata();
     const workingDiff = await snapshotService.computeWorkingDiff();
+    const currentIncomeMode = storageService.getTaxSettings().incomeMode || 'all_issued';
 
     let autoSafetySnapshotId: string | undefined;
 
-    // Safety guardrail: auto-save current working ledger if dirty
+    // Safety guardrail: save current unsaved edits before overwriting
     if (syncMeta.dirtyCount > 0 || workingDiff.totalChanges > 0) {
       const safety = await snapshotService.createSnapshot({
-        note: `Auto-saved before restoring #${targetSnapshot.shortHash}`,
-        tag: 'auto_safety'
+        note: options?.safetyNote || `Safety copy before restoring "${targetSnapshot.note}"`,
+        tag: 'auto_safety',
+        updateHead: false
       });
       autoSafetySnapshotId = safety.id;
     }
@@ -490,18 +609,22 @@ export const snapshotService = {
       return { success: false, error: 'Failed to parse snapshot payload' };
     }
 
-    // Update sync pointers
+    // Preserve active viewing toggle preference
+    storageService.saveIncomeModePreference(currentIncomeMode);
+
+    // Point baseline directly to restored snapshot so diff is immediately clean (0 changes)
     storageService.updateSyncMetadata({
       headSnapshotId: targetSnapshot.id,
       headShortHash: targetSnapshot.shortHash,
       dirtyCount: 0
     });
 
-    // Log the restore event as a new snapshot commit for full auditability
-    await snapshotService.createSnapshot({
-      note: `Restored to snapshot #${targetSnapshot.shortHash} (${targetSnapshot.note})`,
-      tag: 'manual'
-    });
+    storageService.addAuditLog(
+      'snapshot',
+      'tax',
+      'update',
+      `Restored snapshot #${targetSnapshot.shortHash} (${targetSnapshot.note})`
+    );
 
     return {
       success: true,
@@ -510,15 +633,66 @@ export const snapshotService = {
   },
 
   /**
-   * Delete a snapshot from history
+   * Revert unsaved changes back to the active HEAD snapshot (with safety copy).
+   */
+  revertToHeadSnapshot: async (): Promise<{
+    success: boolean;
+    error?: string;
+    autoSafetySnapshotId?: string;
+    headShortHash?: string;
+  }> => {
+    const head = await snapshotService.getHeadSnapshot();
+    if (!head) {
+      return { success: false, error: 'No saved snapshot to revert to.' };
+    }
+    const res = await snapshotService.restoreSnapshot(head.id, {
+      safetyNote: 'Safety copy of discarded unsaved changes'
+    });
+    return {
+      ...res,
+      headShortHash: head.shortHash
+    };
+  },
+
+  /**
+   * Delete a single snapshot from history (updating headSnapshotId if it pointed here)
    */
   deleteSnapshot: async (snapshotId: string): Promise<boolean> => {
     try {
       const db = await openSnapshotDB();
-      return new Promise((resolve) => {
+      const deleted = await new Promise<boolean>((resolve) => {
         const tx = db.transaction(STORE_NAME, 'readwrite');
         const store = tx.objectStore(STORE_NAME);
         const req = store.delete(snapshotId);
+        req.onsuccess = () => resolve(true);
+        req.onerror = () => resolve(false);
+      });
+      if (deleted) {
+        const meta = storageService.getSyncMetadata();
+        if (meta.headSnapshotId === snapshotId) {
+          const nextHead = await snapshotService.getLatestSnapshot();
+          storageService.updateSyncMetadata({
+            headSnapshotId: nextHead?.id,
+            headShortHash: nextHead?.shortHash
+          });
+        }
+      }
+      return deleted;
+    } catch {
+      return false;
+    }
+  },
+
+  /**
+   * Permanently remove ALL saved snapshots from this browser (used only on explicit shared-PC wipe).
+   */
+  clearAllSnapshots: async (): Promise<boolean> => {
+    try {
+      const db = await openSnapshotDB();
+      return await new Promise<boolean>((resolve) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.clear();
         req.onsuccess = () => resolve(true);
         req.onerror = () => resolve(false);
       });

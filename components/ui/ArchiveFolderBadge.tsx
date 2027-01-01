@@ -37,6 +37,7 @@ export const ArchiveFolderBadge: React.FC<ArchiveFolderBadgeProps> = ({
   } = useArchiveFolder(year);
 
   const [inlineMsg, setInlineMsg] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
 
   const emitFeedback = (text: string, type: 'success' | 'error') => {
     setInlineMsg({ text, type });
@@ -67,9 +68,9 @@ export const ArchiveFolderBadge: React.FC<ArchiveFolderBadgeProps> = ({
   };
 
   const handleDisconnect = async () => {
-    if (!confirm('Disconnect this Archive Folder? Your files on disk remain completely untouched.')) return;
+    setConfirmDisconnect(false);
     await disconnect();
-    emitFeedback('Archive Folder disconnected. Normal browser downloads will be used instead.', 'success');
+    emitFeedback('Archive Folder disconnected. Your files on disk were not touched.', 'success');
   };
 
   const handleCreateStructure = async () => {
@@ -174,45 +175,87 @@ export const ArchiveFolderBadge: React.FC<ArchiveFolderBadgeProps> = ({
               Not supported in this browser
             </span>
           ) : status.state === 'connected' ? (
-            <>
-              <button
-                type="button"
-                onClick={handleConnect}
-                disabled={isBusy}
-                className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition min-h-[40px]"
-              >
-                Change Folder
-              </button>
-              <button
-                type="button"
-                onClick={handleDisconnect}
-                disabled={isBusy}
-                className="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold rounded-xl transition flex items-center gap-1.5 min-h-[40px]"
-              >
-                <Unlink size={14} />
-                <span>Disconnect</span>
-              </button>
-            </>
+            confirmDisconnect ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-rose-700">Files stay safe.</span>
+                <button
+                  type="button"
+                  onClick={handleDisconnect}
+                  disabled={isBusy}
+                  className="px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl transition min-h-[40px]"
+                >
+                  Confirm
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDisconnect(false)}
+                  className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition min-h-[40px]"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={handleConnect}
+                  disabled={isBusy}
+                  className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition min-h-[40px]"
+                >
+                  Change Folder
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDisconnect(true)}
+                  disabled={isBusy}
+                  className="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold rounded-xl transition flex items-center gap-1.5 min-h-[40px]"
+                >
+                  <Unlink size={14} />
+                  <span>Disconnect</span>
+                </button>
+              </>
+            )
           ) : status.state === 'needs_permission' ? (
-            <>
-              <button
-                type="button"
-                onClick={handleReconnect}
-                disabled={isBusy}
-                className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-xl shadow-xs transition flex items-center gap-1.5 min-h-[44px]"
-              >
-                <RefreshCw size={14} className={isBusy ? 'animate-spin' : ''} />
-                <span>Reconnect (1 click)</span>
-              </button>
-              <button
-                type="button"
-                onClick={handleDisconnect}
-                disabled={isBusy}
-                className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold rounded-xl transition min-h-[44px]"
-              >
-                Disconnect
-              </button>
-            </>
+            confirmDisconnect ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-rose-700">Files stay safe.</span>
+                <button
+                  type="button"
+                  onClick={handleDisconnect}
+                  disabled={isBusy}
+                  className="px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl transition min-h-[44px]"
+                >
+                  Confirm
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDisconnect(false)}
+                  className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition min-h-[44px]"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={handleReconnect}
+                  disabled={isBusy}
+                  className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold rounded-xl shadow-xs transition flex items-center gap-1.5 min-h-[44px]"
+                >
+                  <RefreshCw size={14} className={isBusy ? 'animate-spin' : ''} />
+                  <span>Reconnect (1 click)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDisconnect(true)}
+                  disabled={isBusy}
+                  className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold rounded-xl transition min-h-[44px]"
+                >
+                  Disconnect
+                </button>
+              </>
+            )
           ) : (
             <button
               type="button"
@@ -236,7 +279,7 @@ export const ArchiveFolderBadge: React.FC<ArchiveFolderBadgeProps> = ({
               <>
                 <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-800 bg-emerald-100/80 px-2.5 py-0.5 rounded-md">
                   <span className="w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true" />
-                  Connected (Read/Write)
+                  Connected (ready to save)
                 </span>
                 <span className="font-mono font-bold text-[#003580] bg-blue-100/70 px-2.5 py-0.5 rounded-md">
                   {status.dirName}
@@ -265,7 +308,7 @@ export const ArchiveFolderBadge: React.FC<ArchiveFolderBadgeProps> = ({
             )}
             {status.state === 'unsupported' && (
               <span className="text-slate-500 font-medium">
-                Chromium browser required (Chrome, Edge, Opera)
+                Direct folder saving works in Chrome, Edge, and Opera
               </span>
             )}
           </div>
