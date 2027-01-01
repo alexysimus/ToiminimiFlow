@@ -13,9 +13,14 @@
  *    first, while headSnapshotId tracks the true active baseline.
  */
 
-import { storageService, normalizeHomeOfficeMap } from './storageService';
+import {
+  storageService,
+  normalizeHomeOfficeMap,
+  areEntitiesSemanticallyEqual,
+  normalizeInvoiceForDiff,
+} from './storageService';
 import { receiptFileService } from './receiptFileService';
-import { veroTaxEngine } from './veroTaxEngine';
+import { veroTaxEngine, DEFAULT_FINANCIAL_YEAR } from './veroTaxEngine';
 import { calculateInvoiceTotals } from './invoiceCalculations';
 import { 
   LedgerSnapshot, SnapshotDiffSummary, EntityDiffItem, SnapshotKpiSummary,
@@ -27,6 +32,11 @@ const DB_NAME = 'toiminimi_snapshots_db';
 const DB_VERSION = 1;
 const STORE_NAME = 'snapshots';
 export const MAX_UNPINNED_SNAPSHOTS = 50;
+
+// In-memory cache of the parsed active HEAD snapshot payload so repeated toggles
+// reconcile dirtyCount synchronously fast without re-reading IndexedDB each click.
+let headPayloadCache: { id: string; payload: any } | null = null;
+let reconcileSeq = 0;
 
 /**
  * Simple singular/plural formatter for plain-English UI copy.
@@ -116,7 +126,7 @@ const calculateStateKpis = (
   taxSettings?: TaxSettings
 ): SnapshotKpiSummary => {
   const currentSettings = taxSettings || storageService.getTaxSettings();
-  const yr = currentSettings.financialYear || Math.max(2027, new Date().getFullYear());
+  const yr = currentSettings.financialYear || DEFAULT_FINANCIAL_YEAR;
   const ho = homeOfficeMap[yr] || storageService.getHomeOfficeDeduction(yr);
 
   const activeInvoices = invoices.filter(i => !i.deletedAt);
@@ -146,6 +156,14 @@ const calculateStateKpis = (
 };
 
 export const snapshotService = {
+  /**
+   * Clear the cached HEAD snapshot payload (called automatically on snapshot mutations
+   * and exposed for isolated unit tests).
+   */
+  invalidateHeadCache: (): void => {
+    headPayloadCache = null;
+  },
+
   /**
    * List all saved LedgerSnapshots sorted newest first
    */
@@ -220,7 +238,8 @@ export const snapshotService = {
       entityType: EntityDiffItem['entityType'],
       getTitle: (item: T) => string,
       getSubtitle: (item: T) => string,
-      getAmountDelta?: (itemA?: T, itemB?: T) => number | undefined
+      getAmountDelta?: (itemA?: T, itemB?: T) => number | undefined,
+      normalizeForDiff?: (item: T) => unknown
     ) => {
       const baseMap = new Map<string, T>();
       baseArr.forEach(i => baseMap.set(i.id, i));
@@ -255,10 +274,10 @@ export const snapshotService = {
             amountDelta: getAmountDelta ? getAmountDelta(baseItem, undefined) : undefined
           });
         } else if (isBaseActive && isTargetActive) {
-          // Both active: check if modified
-          const baseStr = JSON.stringify(baseItem);
-          const targetStr = JSON.stringify(targetItem);
-          if (baseStr !== targetStr) {
+          // Both active: compare semantically (ignore updatedAt, version, deletedAt: null, undefined, key order)
+          const left = normalizeForDiff ? normalizeForDiff(baseItem) : baseItem;
+          const right = normalizeForDiff ? normalizeForDiff(targetItem) : targetItem;
+          if (!areEntitiesSemanticallyEqual(left, right)) {
             items.push({
               entityType,
               changeType: 'modified',
@@ -299,7 +318,8 @@ export const snapshotService = {
       (base, target) => {
         const getTot = (inv?: Invoice) => (inv ? calculateInvoiceTotals(inv).total : 0);
         return getTot(target) - getTot(base);
-      }
+      },
+      normalizeInvoiceForDiff
     );
 
     // 2. Expenses
@@ -346,21 +366,8 @@ export const snapshotService = {
       (c) => c.businessId || c.email || ''
     );
 
-    // Helper: Copy object without volatile/view-only keys before comparison
-    const stripVolatileKeys = (obj: Record<string, any> | undefined, keys: string[]): Record<string, any> => {
-      if (!obj || typeof obj !== 'object') return {};
-      const copy = { ...obj };
-      for (const k of keys) {
-        delete copy[k];
-      }
-      return copy;
-    };
-
     // 6. Tax Settings (ignore view-only incomeMode / financialYear preferences and updatedAt timestamp)
-    if (
-      JSON.stringify(stripVolatileKeys(baseState?.taxSettings, ['incomeMode', 'financialYear', 'updatedAt'])) !==
-      JSON.stringify(stripVolatileKeys(targetState?.taxSettings, ['incomeMode', 'financialYear', 'updatedAt']))
-    ) {
+    if (!areEntitiesSemanticallyEqual(baseState?.taxSettings, targetState?.taxSettings, ['incomeMode', 'financialYear'])) {
       items.push({
         entityType: 'taxSettings',
         changeType: 'modified',
@@ -371,10 +378,7 @@ export const snapshotService = {
     }
 
     // 7. Business Info (ignore updatedAt timestamp)
-    if (
-      JSON.stringify(stripVolatileKeys(baseState?.businessInfo, ['updatedAt'])) !==
-      JSON.stringify(stripVolatileKeys(targetState?.businessInfo, ['updatedAt']))
-    ) {
+    if (!areEntitiesSemanticallyEqual(baseState?.businessInfo, targetState?.businessInfo)) {
       items.push({
         entityType: 'business',
         changeType: 'modified',
@@ -398,9 +402,7 @@ export const snapshotService = {
       const yr = Number(yearKey);
       const baseEntry = baseHomeMap[yr];
       const targetEntry = targetHomeMap[yr];
-      const baseClean = stripVolatileKeys(baseEntry as any, ['updatedAt']);
-      const targetClean = stripVolatileKeys(targetEntry as any, ['updatedAt']);
-      if (JSON.stringify(baseClean) !== JSON.stringify(targetClean)) {
+      if (!areEntitiesSemanticallyEqual(baseEntry, targetEntry)) {
         const changeType = !baseEntry ? 'added' : !targetEntry ? 'deleted' : 'modified';
         const activeEntry = targetEntry || baseEntry;
         const subtitle =
@@ -455,21 +457,57 @@ export const snapshotService = {
    */
   computeWorkingDiff: async (): Promise<SnapshotDiffSummary> => {
     const currentState = storageService.getRawLedgerState();
+    const syncMeta = storageService.getSyncMetadata();
+
+    if (syncMeta.headSnapshotId && headPayloadCache?.id === syncMeta.headSnapshotId) {
+      return snapshotService.compareStates(headPayloadCache.payload, currentState);
+    }
+
     const headSnapshot = await snapshotService.getHeadSnapshot();
 
     if (!headSnapshot) {
-      // No snapshot exists yet: treat baseline as empty
+      headPayloadCache = null;
+      // No snapshot exists yet: compare against default clean initial state so untouched
+      // defaults (taxSettings, empty businessInfo) are not flagged as phantom unsaved edits.
       return snapshotService.compareStates(
-        { invoices: [], expenses: [], salesSettlements: [], mileageEntries: [], customers: [], homeOffice: {} },
+        {
+          invoices: [],
+          expenses: [],
+          salesSettlements: [],
+          mileageEntries: [],
+          customers: [],
+          homeOffice: {},
+          taxSettings: { vatPeriod: 'year', personalTaxRate: 13.0, prepaymentTaxAssessed: 0 },
+          businessInfo: { name: '', businessId: '', address: '', email: '', phone: '', bankAccounts: [] },
+        },
         currentState
       );
     }
 
     try {
       const basePayload = JSON.parse(headSnapshot.payload);
+      headPayloadCache = { id: headSnapshot.id, payload: basePayload };
       return snapshotService.compareStates(basePayload, currentState);
     } catch {
+      headPayloadCache = null;
       return snapshotService.compareStates({}, currentState);
+    }
+  },
+
+  /**
+   * Reconcile syncMeta.dirtyCount to the exact count of unique semantically changed
+   * records versus the active HEAD snapshot. Monotonically sequenced so rapid clicks
+   * can never overwrite a newer count with a stale async result.
+   */
+  reconcileDirtyCount: async (): Promise<number> => {
+    const seq = ++reconcileSeq;
+    try {
+      const diff = await snapshotService.computeWorkingDiff();
+      if (seq !== reconcileSeq) return diff.totalChanges;
+      storageService.setDirtyCount(diff.totalChanges);
+      return diff.totalChanges;
+    } catch {
+      return storageService.getSyncMetadata().dirtyCount || 0;
     }
   },
 
@@ -549,6 +587,7 @@ export const snapshotService = {
 
     // Update SyncMetadata in localStorage and trigger real-time storage event
     if (options?.updateHead !== false) {
+      headPayloadCache = { id: snapshot.id, payload: JSON.parse(payload) };
       storageService.updateSyncMetadata({
         headSnapshotId: snapshot.id,
         headShortHash: snapshot.shortHash,
@@ -613,6 +652,7 @@ export const snapshotService = {
     storageService.saveIncomeModePreference(currentIncomeMode);
 
     // Point baseline directly to restored snapshot so diff is immediately clean (0 changes)
+    snapshotService.invalidateHeadCache();
     storageService.updateSyncMetadata({
       headSnapshotId: targetSnapshot.id,
       headShortHash: targetSnapshot.shortHash,
@@ -668,6 +708,9 @@ export const snapshotService = {
         req.onerror = () => resolve(false);
       });
       if (deleted) {
+        if (headPayloadCache?.id === snapshotId) {
+          snapshotService.invalidateHeadCache();
+        }
         const meta = storageService.getSyncMetadata();
         if (meta.headSnapshotId === snapshotId) {
           const nextHead = await snapshotService.getLatestSnapshot();
@@ -689,13 +732,15 @@ export const snapshotService = {
   clearAllSnapshots: async (): Promise<boolean> => {
     try {
       const db = await openSnapshotDB();
-      return await new Promise<boolean>((resolve) => {
+      const cleared = await new Promise<boolean>((resolve) => {
         const tx = db.transaction(STORE_NAME, 'readwrite');
         const store = tx.objectStore(STORE_NAME);
         const req = store.clear();
         req.onsuccess = () => resolve(true);
         req.onerror = () => resolve(false);
       });
+      if (cleared) snapshotService.invalidateHeadCache();
+      return cleared;
     } catch {
       return false;
     }

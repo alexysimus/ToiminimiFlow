@@ -4,6 +4,65 @@ import {
   SyncMetadata, MergeResolutionResult, IncomeCalculationMode 
 } from '../types';
 import { BACKUP_APP_ID, parseAndValidateBackupJson } from './backupValidation';
+import { DEFAULT_FINANCIAL_YEAR, EARLIEST_REGISTERED_YEAR, LATEST_VERIFIED_YEAR } from './taxYears';
+
+/**
+ * Volatile metadata keys excluded when comparing two records semantically.
+ * `deletedAt` is checked separately on active-vs-deleted transitions.
+ */
+const VOLATILE_ENTITY_KEYS = new Set(['updatedAt', 'version', 'deletedAt']);
+
+/**
+ * Produce a canonical JSON-safe copy with sorted keys, volatile metadata stripped,
+ * and `undefined` properties dropped so semantic comparisons never drift on key order.
+ */
+export function canonicalizeForDiff(value: unknown, extraStripKeys?: readonly string[]): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => canonicalizeForDiff(item, extraStripKeys));
+  }
+  if (value && typeof value === 'object') {
+    const src = value as Record<string, unknown>;
+    const sorted: Record<string, unknown> = {};
+    const skip = extraStripKeys ? new Set([...VOLATILE_ENTITY_KEYS, ...extraStripKeys]) : VOLATILE_ENTITY_KEYS;
+    for (const key of Object.keys(src).sort()) {
+      if (skip.has(key)) continue;
+      const v = src[key];
+      if (v === undefined) continue;
+      sorted[key] = canonicalizeForDiff(v, extraStripKeys);
+    }
+    return sorted;
+  }
+  return value;
+}
+
+/**
+ * True when two entities have identical business data (ignoring updatedAt/version/key order/undefined).
+ */
+export function areEntitiesSemanticallyEqual(
+  a: unknown,
+  b: unknown,
+  extraStripKeys?: readonly string[]
+): boolean {
+  return (
+    JSON.stringify(canonicalizeForDiff(a, extraStripKeys)) ===
+    JSON.stringify(canonicalizeForDiff(b, extraStripKeys))
+  );
+}
+
+/**
+ * Normalize Invoice before semantic diffing so omitted `isPaid` matches `isPaid: false`.
+ */
+export function normalizeInvoiceForDiff(inv: Invoice): Record<string, unknown> {
+  const { paidDate, ...rest } = inv;
+  const normalized: Record<string, unknown> = {
+    ...rest,
+    isPaid: Boolean(inv.isPaid),
+  };
+  if (inv.isPaid && paidDate) {
+    normalized.paidDate = paidDate;
+  }
+  return normalized;
+}
 
 const INVOICE_KEY = 'toiminimi_invoices';
 const EXPENSE_KEY = 'toiminimi_expenses';
@@ -102,6 +161,33 @@ export const storageService = {
     notifyStorageUpdated(current);
   },
 
+  /**
+   * Update lastModifiedAt after a ledger write without blindly inflating dirtyCount.
+   * Exact unique changed-record count is reconciled against the HEAD snapshot.
+   */
+  markLedgerMutated: (optimisticIncrement: boolean = false): void => {
+    const current = storageService.getSyncMetadata();
+    if (optimisticIncrement) {
+      current.dirtyCount = (current.dirtyCount || 0) + 1;
+    }
+    current.lastModifiedAt = new Date().toISOString();
+    localStorage.setItem(SYNC_META_KEY, JSON.stringify(current));
+    notifyStorageUpdated(current);
+  },
+
+  /**
+   * Idempotently store the exact unsaved change count computed against HEAD snapshot.
+   * Does not modify lastModifiedAt or auditLogs, and skips emitting when unchanged.
+   */
+  setDirtyCount: (count: number): void => {
+    const next = Math.max(0, Math.floor(count));
+    const current = storageService.getSyncMetadata();
+    if ((current.dirtyCount || 0) === next) return;
+    current.dirtyCount = next;
+    localStorage.setItem(SYNC_META_KEY, JSON.stringify(current));
+    notifyStorageUpdated(current);
+  },
+
   recordBackupExported: (): void => {
     const current = storageService.getSyncMetadata();
     current.lastBackupAt = new Date().toISOString();
@@ -160,11 +246,23 @@ export const storageService = {
     const now = new Date().toISOString();
     const raw = storageService.getRawInvoices();
     const existingIndex = raw.findIndex((i) => i.id === invoice.id);
+    const existing = existingIndex >= 0 ? raw[existingIndex] : null;
+
+    if (
+      existing &&
+      !existing.deletedAt &&
+      areEntitiesSemanticallyEqual(normalizeInvoiceForDiff(existing), normalizeInvoiceForDiff(invoice))
+    ) {
+      return;
+    }
+
+    const { paidDate, ...restInvoice } = invoice;
     const updatedInvoice: Invoice = {
-      ...invoice,
-      createdAt: invoice.createdAt || now,
+      ...restInvoice,
+      ...(invoice.isPaid && paidDate ? { paidDate } : {}),
+      createdAt: existing?.createdAt || invoice.createdAt || now,
       updatedAt: now,
-      version: (invoice.version || 0) + 1,
+      version: (existing?.version || invoice.version || 0) + 1,
       deletedAt: null
     };
     
@@ -176,7 +274,7 @@ export const storageService = {
       storageService.addAuditLog(invoice.id, 'invoice', 'create', `Invoice #${invoice.invoiceNumber} created`);
     }
     localStorage.setItem(INVOICE_KEY, JSON.stringify(raw));
-    storageService.incrementDirtyCount();
+    storageService.markLedgerMutated(existingIndex < 0);
   },
 
   deleteInvoice: (id: string): void => {
@@ -213,12 +311,17 @@ export const storageService = {
       sanitizedReceipt = 'receipt_voucher.pdf';
     }
 
+    const existing = existingIndex >= 0 ? raw[existingIndex] : null;
+    if (existing && !existing.deletedAt && areEntitiesSemanticallyEqual(existing, { ...expense, receiptUrl: sanitizedReceipt })) {
+      return;
+    }
+
     const updatedExpense: Expense = {
       ...expense,
       receiptUrl: sanitizedReceipt,
-      createdAt: expense.createdAt || now,
+      createdAt: existing?.createdAt || expense.createdAt || now,
       updatedAt: now,
-      version: (expense.version || 0) + 1,
+      version: (existing?.version || expense.version || 0) + 1,
       deletedAt: null
     };
 
@@ -230,7 +333,7 @@ export const storageService = {
       storageService.addAuditLog(expense.id, 'expense', 'create', `Expense created (${expense.items.length} items)`);
     }
     localStorage.setItem(EXPENSE_KEY, JSON.stringify(raw));
-    storageService.incrementDirtyCount();
+    storageService.markLedgerMutated(existingIndex < 0);
   },
 
   deleteExpense: (id: string): void => {
@@ -260,11 +363,16 @@ export const storageService = {
     const now = new Date().toISOString();
     const raw = storageService.getRawSalesSettlements();
     const index = raw.findIndex(s => s.id === settlement.id);
+    const existing = index >= 0 ? raw[index] : null;
+    if (existing && !existing.deletedAt && areEntitiesSemanticallyEqual(existing, settlement)) {
+      return;
+    }
+
     const updated: SalesSettlement = {
       ...settlement,
-      createdAt: settlement.createdAt || now,
+      createdAt: existing?.createdAt || settlement.createdAt || now,
       updatedAt: now,
-      version: (settlement.version || 0) + 1,
+      version: (existing?.version || settlement.version || 0) + 1,
       deletedAt: null
     };
 
@@ -276,7 +384,7 @@ export const storageService = {
       storageService.addAuditLog(settlement.id, 'settlement', 'create', `Settlement ${settlement.provider} added (€${settlement.grossAmount})`);
     }
     localStorage.setItem(SETTLEMENTS_KEY, JSON.stringify(raw));
-    storageService.incrementDirtyCount();
+    storageService.markLedgerMutated(index < 0);
   },
 
   deleteSalesSettlement: (id: string): void => {
@@ -306,11 +414,16 @@ export const storageService = {
     const now = new Date().toISOString();
     const raw = storageService.getRawMileageEntries();
     const index = raw.findIndex(e => e.id === entry.id);
+    const existing = index >= 0 ? raw[index] : null;
+    if (existing && !existing.deletedAt && areEntitiesSemanticallyEqual(existing, entry)) {
+      return;
+    }
+
     const updated: MileageEntry = {
       ...entry,
-      createdAt: entry.createdAt || now,
+      createdAt: existing?.createdAt || entry.createdAt || now,
       updatedAt: now,
-      version: (entry.version || 0) + 1,
+      version: (existing?.version || entry.version || 0) + 1,
       deletedAt: null
     };
 
@@ -322,7 +435,7 @@ export const storageService = {
       storageService.addAuditLog(entry.id, 'mileage', 'create', `Trip ${entry.route} added (${entry.kilometers} km)`);
     }
     localStorage.setItem(MILEAGE_KEY, JSON.stringify(raw));
-    storageService.incrementDirtyCount();
+    storageService.markLedgerMutated(index < 0);
   },
 
   deleteMileageEntry: (id: string): void => {
@@ -354,12 +467,12 @@ export const storageService = {
     return Boolean(map[year]);
   },
 
-  getHomeOfficeDeduction: (year: number = Math.max(2027, new Date().getFullYear())): HomeOfficeDeduction => {
+  getHomeOfficeDeduction: (year: number = DEFAULT_FINANCIAL_YEAR): HomeOfficeDeduction => {
     const map = storageService.getHomeOfficeMap();
     if (map[year]) return map[year];
     return {
       year,
-      method: 'tier_1', // default over 50% home office €980
+      method: 'tier_1', // default over 50% home office
       actualAmount: 0,
       notes: 'Full-time remote work / principal place of business'
     };
@@ -367,6 +480,9 @@ export const storageService = {
 
   saveHomeOfficeDeduction: (deduction: HomeOfficeDeduction): void => {
     const parsed = storageService.getHomeOfficeMap();
+    if (parsed[deduction.year] && areEntitiesSemanticallyEqual(parsed[deduction.year], deduction)) {
+      return;
+    }
     const updated: HomeOfficeDeduction = {
       ...deduction,
       updatedAt: new Date().toISOString()
@@ -374,7 +490,7 @@ export const storageService = {
     parsed[deduction.year] = updated;
     localStorage.setItem(HOME_OFFICE_KEY, JSON.stringify(parsed));
     storageService.addAuditLog(deduction.year.toString(), 'tax', 'update', `Home office deduction set to ${deduction.method}`);
-    storageService.incrementDirtyCount();
+    storageService.markLedgerMutated(false);
   },
 
   // --- TAX SETTINGS (ALV-KAUSI & ENNAKKOVEROPROSENTTI) ---
@@ -391,19 +507,23 @@ export const storageService = {
       vatPeriod: 'year', // Standard for small toiminimi under €30k
       personalTaxRate: 13.0, // Default 13.0%
       prepaymentTaxAssessed: 0,
-      financialYear: Math.max(2027, new Date().getFullYear()),
+      financialYear: DEFAULT_FINANCIAL_YEAR,
       incomeMode: 'all_issued'
     };
   },
 
   saveTaxSettings: (settings: TaxSettings): void => {
+    const current = storageService.getTaxSettings();
+    if (areEntitiesSemanticallyEqual(current, settings, ['incomeMode', 'financialYear'])) {
+      return;
+    }
     const updated: TaxSettings = {
       ...settings,
       updatedAt: new Date().toISOString()
     };
     localStorage.setItem(TAX_SETTINGS_KEY, JSON.stringify(updated));
     storageService.addAuditLog('settings', 'tax', 'update', `Tax settings updated: rate ${settings.personalTaxRate}%, period ${settings.vatPeriod}`);
-    storageService.incrementDirtyCount();
+    storageService.markLedgerMutated(false);
   },
 
   /**
@@ -436,9 +556,10 @@ export const storageService = {
    * saved financialYear, and any records in the ledger (always including 2026+).
    */
   getAvailableFinancialYears: (): number[] => {
-    const currentMax = Math.max(2027, new Date().getFullYear());
-    const years = new Set<number>([2026, currentMax]);
-    for (let y = 2026; y <= currentMax; y++) years.add(y);
+    const currentMax = Math.max(LATEST_VERIFIED_YEAR, new Date().getFullYear());
+    const startYear = Math.max(2026, EARLIEST_REGISTERED_YEAR);
+    const years = new Set<number>([startYear, currentMax]);
+    for (let y = startYear; y <= currentMax; y++) years.add(y);
 
     const addYearFromDate = (dateStr?: string) => {
       const m = dateStr?.match(/^(\d{4})/);
@@ -476,11 +597,16 @@ export const storageService = {
     const now = new Date().toISOString();
     const raw = storageService.getRawCustomers();
     const existingIndex = raw.findIndex((c) => c.id === customer.id);
+    const existing = existingIndex >= 0 ? raw[existingIndex] : null;
+    if (existing && !existing.deletedAt && areEntitiesSemanticallyEqual(existing, customer)) {
+      return;
+    }
+
     const updated: Customer = {
       ...customer,
-      createdAt: customer.createdAt || now,
+      createdAt: existing?.createdAt || customer.createdAt || now,
       updatedAt: now,
-      version: (customer.version || 0) + 1,
+      version: (existing?.version || customer.version || 0) + 1,
       deletedAt: null
     };
 
@@ -490,7 +616,7 @@ export const storageService = {
       raw.push(updated);
     }
     localStorage.setItem(CUSTOMER_KEY, JSON.stringify(raw));
-    storageService.incrementDirtyCount();
+    storageService.markLedgerMutated(existingIndex < 0);
   },
 
   deleteCustomer: (id: string): void => {
@@ -522,12 +648,16 @@ export const storageService = {
   },
 
   saveBusinessInfo: (info: BusinessInfo): void => {
+    const current = storageService.getBusinessInfo();
+    if (areEntitiesSemanticallyEqual(current, info)) {
+      return;
+    }
     const updated: BusinessInfo = {
       ...info,
       updatedAt: new Date().toISOString()
     };
     localStorage.setItem(BUSINESS_INFO_KEY, JSON.stringify(updated));
-    storageService.incrementDirtyCount();
+    storageService.markLedgerMutated(false);
   },
 
   // --- COMPLETE BACKUP & RESTORE ENGINE ---
@@ -536,7 +666,7 @@ export const storageService = {
     const data = {
       app: BACKUP_APP_ID,
       schemaVersion: 2,
-      appVersion: '2.1-vero-2027',
+      appVersion: '2.2',
       deviceId: syncMeta.deviceId,
       exportedAt: new Date().toISOString(),
       invoices: storageService.getInvoices(),

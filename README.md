@@ -97,27 +97,24 @@ Toiminimi Flow is **100% local-first with zero backend, zero accounts, and zero 
 
 ---
 
-## 🏛️ 2027 Finnish Tax Compliance Engine
+## 🏛️ Finnish Tax Compliance Engine (2025-2027+)
 
-All tax parameters are centralized in [`services/veroTaxEngine.ts`](services/veroTaxEngine.ts) via `getTaxRatesForYear(year)` reflecting official Verohallinto, ETK, and Kela statutes (preserving 2026 rates for closing returns):
+All statutory tax parameters, VAT schedules, highlights, and primary source links live in the single-source-of-truth registry [`services/taxYears.ts`](services/taxYears.ts) (`TAX_YEARS`), consumed by [`services/veroTaxEngine.ts`](services/veroTaxEngine.ts) via `resolveTaxYearConfig(year)` and `getTaxRatesForYear(year)`. Deadlines shift past both weekends and official Finnish public holidays via [`services/finnishCalendar.ts`](services/finnishCalendar.ts).
 
-```typescript
-export const VERO_CONSTANTS = {
-  MILEAGE_RATE_2027: 0.58,                    // €/km in 2027 (2026: 0.55)
-  PASSENGER_RATE_2027: 0.04,                  // €/km per extra passenger
-  TRAILER_RATE_2027: 0.10,                    // €/km with work trailer (2026: 0.09)
-  HOME_OFFICE_TIER_1: 980,                    // Over 50% home working days
-  HOME_OFFICE_TIER_2: 490,                    // 25% - 50% home working days
-  HOME_OFFICE_TIER_3: 245,                    // Occasional remote work
-  STANDARD_VAT_RATE: 25.5,                    // General VAT rate in Finland (since 1.9.2024)
-  REDUCED_VAT_RATE_2026: 13.5,                // Reduced VAT (unchanged in 2027)
-  VAT_EXEMPTION_THRESHOLD: 20000,             // Small business threshold (€20,000)
-  YEL_MANDATORY_THRESHOLD_2027: 9758.84,      // 2027 statutory minimum annual YEL income (2026: 9423.09)
-  YEL_UNEMPLOYMENT_THRESHOLD_2027: 16033,     // 2027 Yrittäjäkassa / Kela threshold (2026: 15481)
-  YEL_BASE_RATE_2027: 24.4,                   // Uniform across all ages (22% discount first 48 mo)
-  ENTREPRENEURIAL_DEDUCTION_RATE_2027: 0.055  // 5.5% Entrepreneur deduction from 2027 (2026: 5%)
-};
-```
+For the repeatable autumn update checklist when Verohallinto publishes next-year decisions (for example `2028`), see [`docs/ANNUAL_TAX_UPDATE.md`](docs/ANNUAL_TAX_UPDATE.md).
+
+Key verified 2027 statutory values (2026 rates are preserved automatically for closing returns):
+
+| Parameter | 2026 | 2027 |
+| --- | --- | --- |
+| Entrepreneur deduction (*yrittäjävähennys*) | 5,0 % | 5,5 % |
+| Mileage allowance (*kilometrikorvaus*) | 0,55 €/km (+0,09 trailer, +0,04 passenger) | 0,58 €/km (+0,10 trailer, +0,04 passenger) |
+| Workspace deduction (*työhuonevähennys*) | 980 / 490 / 245 € | 980 / 490 / 245 € |
+| VAT rates (*ALV*) | 25,5 % / 13,5 % / 10 % / 0 % | 25,5 % / 13,5 % / 10 % / 0 % |
+| VAT small-business exemption | 20 000 € | 20 000 € |
+| YEL mandatory minimum | 9 423,09 €/yr | 9 758,84 €/yr |
+| YEL unemployment threshold | 15 481 €/yr | 16 033 €/yr |
+| YEL base rate (22 % discount first 48 mo) | 24,4 % | 24,4 % |
 
 ---
 

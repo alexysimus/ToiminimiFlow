@@ -10,6 +10,8 @@ import { inferYearFromFileName } from '../services/receiptFileService';
 import { useArchiveFolder } from '../hooks/useArchiveFolder';
 import { ArchiveFolderBadge } from './ui/ArchiveFolderBadge';
 import { PaymentCodePanel } from './ui/PaymentCodePanel';
+import { getVatOptionsWithLegacy, resolveTaxYearConfig } from '../services/taxYears';
+import { extractPlainYear } from '../services/finnishCalendar';
 
 const InvoiceForm: React.FC = () => {
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -157,7 +159,7 @@ const InvoiceForm: React.FC = () => {
       quantity: 1,
       unit: 'item',
       unitPrice: 0,
-      vatRate: isVatExempt ? 0 : 25.5,
+      vatRate: isVatExempt ? 0 : resolveTaxYearConfig(extractPlainYear(invoice.invoiceDate)).defaultVatRate,
       vatIncluded: false,
     };
     setInvoice(prev => ({ ...prev, items: [...prev.items, newItem] }));
@@ -653,10 +655,9 @@ const InvoiceForm: React.FC = () => {
                       onChange={(e) => updateItem(index, 'vatRate', parseFloat(e.target.value))} 
                       className="w-full bg-white border border-slate-200 rounded-xl pl-3 pr-8 py-2 text-base sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#003580] min-h-[44px]"
                     >
-                      <option value={25.5}>25,5 % - General</option>
-                      <option value={13.5}>13,5 % - Reduced</option>
-                      <option value={10}>10 % - Periodicals</option>
-                      <option value={0}>0 % - Zero / Exempt</option>
+                      {getVatOptionsWithLegacy(invoice.invoiceDate, item.vatRate).map((opt) => (
+                        <option key={opt.rate} value={opt.rate}>{opt.shortLabel}</option>
+                      ))}
                     </select>
                   </div>
                 </div>

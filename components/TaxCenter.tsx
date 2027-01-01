@@ -6,7 +6,7 @@ import {
   Download, Bell
 } from 'lucide-react';
 import { storageService } from '../services/storageService';
-import { veroTaxEngine, VERO_LINKS, DEFAULT_FINANCIAL_YEAR, getTaxRatesForYear, shiftWeekendToNextBusinessDay } from '../services/veroTaxEngine';
+import { veroTaxEngine, VERO_LINKS, DEFAULT_FINANCIAL_YEAR, resolveTaxYearConfig, shiftWeekendToNextBusinessDay } from '../services/veroTaxEngine';
 import { PrepaymentGuideModal } from './PrepaymentGuideModal';
 import { Form5AssistantModal } from './Form5AssistantModal';
 import { calendarService } from '../services/calendarService';
@@ -35,9 +35,15 @@ export const TaxCenter: React.FC = () => {
   const [calendarDownloaded, setCalendarDownloaded] = useState(false);
 
   const currentYear = taxSettings.financialYear || DEFAULT_FINANCIAL_YEAR;
-  const yearRates = getTaxRatesForYear(currentYear);
+  const yearConfig = resolveTaxYearConfig(currentYear);
+  const yearRates = yearConfig.rates;
   const annualVatDueFormatted = formatFinnishDate(shiftWeekendToNextBusinessDay(`${currentYear + 1}-02-28`));
   const calendarYear = new Date().getFullYear();
+  const standardVatPct = formatFinnishPercent(yearConfig.defaultVatRate);
+  const reducedVatSummary = yearConfig.vatRates
+    .filter((v) => !v.isStandard && v.rate > 0)
+    .map((v) => formatFinnishPercent(v.rate, Number.isInteger(v.rate) ? 0 : 1))
+    .join(' and ');
 
   useEffect(() => {
     refreshData();
@@ -456,7 +462,7 @@ export const TaxCenter: React.FC = () => {
             <ExternalLink size={15} className="group-hover:translate-x-0.5 transition shrink-0" />
           </div>
           <p className="text-[11px] sm:text-xs text-slate-500 leading-relaxed">
-            General VAT rate 25,5 % and reduced rates 13,5 % and 10 %.
+            General VAT rate {standardVatPct}{reducedVatSummary ? ` and reduced rates ${reducedVatSummary}` : ''}.
           </p>
         </a>
 
@@ -476,25 +482,39 @@ export const TaxCenter: React.FC = () => {
         </a>
       </div>
 
-      {/* 2027 Statutory Highlights */}
-      <div className="p-4 bg-[#EDF4FC]/80 border border-[#BFDBFE] rounded-2xl text-xs text-slate-700 leading-relaxed space-y-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <strong className="text-[#003580]">Key 2027 notes for Finnish sole traders (toiminimi)</strong>
-          <span className="text-[11px] font-semibold text-[#003580] bg-white border border-[#BFDBFE] px-2 py-0.5 rounded-full">
-            Active tax year: {currentYear} ({formatFinnishPercent(yearRates.entrepreneurDeductionRate * 100)})
-          </span>
-        </div>
-        <p>
-          Entrepreneur deduction (<em>yrittäjävähennys</em>) rises from 5 % (2026) to <strong>5,5 %</strong> (2027), mileage allowance to <strong>0,58 €/km</strong>, and YEL minimum to <strong>9 758,84 €/yr</strong>. Voluntary private pension / PS contracts are no longer tax-deductible starting 1.1.2027. Note: the 18 % corporate tax rate and 25-year loss carry-forward apply only to limited companies (<em>osakeyhtiö</em>), not sole traders (still progressive personal tax and 10-year losses).
-        </p>
+      {/* Registry-Driven Statutory Highlights */}
+      <div className={`p-4 border rounded-2xl text-xs text-slate-700 leading-relaxed space-y-2 ${
+        yearConfig.status === 'fallback'
+          ? 'bg-amber-50/80 border-amber-200'
+          : 'bg-[#EDF4FC]/80 border-[#BFDBFE]'
+      }`}>
+        {yearConfig.highlights.map((item, idx) => (
+          <div key={idx} className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong className={yearConfig.status === 'fallback' ? 'text-amber-900' : 'text-[#003580]'}>
+                {yearConfig.status === 'fallback'
+                  ? `Estimated using ${yearConfig.effectiveFromYear} rules`
+                  : item.title}
+              </strong>
+              <span className={`text-[11px] font-semibold bg-white border px-2 py-0.5 rounded-full ${
+                yearConfig.status === 'fallback'
+                  ? 'text-amber-900 border-amber-300'
+                  : 'text-[#003580] border-[#BFDBFE]'
+              }`}>
+                Active tax year: {currentYear} ({formatFinnishPercent(yearRates.entrepreneurDeductionRate * 100)})
+              </span>
+            </div>
+            <p>{item.summary}</p>
+          </div>
+        ))}
         {currentYear < calendarYear && (
-          <div className="pt-1">
+          <div className="pt-0.5">
             <button
               type="button"
               onClick={() => handleYearChange(calendarYear)}
               className="text-xs font-semibold text-[#003580] hover:underline"
             >
-              Switch active tax year to {calendarYear} (5,5 %) →
+              Switch active tax year to {calendarYear} →
             </button>
           </div>
         )}

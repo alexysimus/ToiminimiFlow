@@ -1,211 +1,92 @@
 import { 
   Invoice, Expense, SalesSettlement, MileageEntry, HomeOfficeDeduction, 
   TaxSettings, Form5Breakdown, TaxDeadline, ExpenseCategory,
-  LedgerSummary2026, IncomeCalculationMode
+  LedgerSummary, IncomeCalculationMode
 } from '../types';
 import { calculateInvoiceTotals } from './invoiceCalculations';
+import {
+  extractPlainYear,
+  diffPlainDateDays,
+  todayPlainDateIso,
+  shiftToNextFinnishBusinessDay,
+  getLastFinnishBusinessDayOfJanuary,
+  formatPlainDateIso,
+  comparePlainDates,
+} from './finnishCalendar';
+import {
+  DEFAULT_FINANCIAL_YEAR,
+  LATEST_VERIFIED_YEAR,
+  SUPPORTED_TAX_YEARS,
+  TAX_YEARS,
+  VERO_LINKS,
+  getTaxRatesForYear,
+  resolveTaxYearConfig,
+  getVatRatesForDateOrYear,
+  getVatOptionsWithLegacy,
+  type YearTaxRates,
+  type VatRateOption,
+  type TaxYearConfig,
+  type TaxYearHighlight,
+  type TaxYearStatus,
+} from './taxYears';
 
-export const DEFAULT_FINANCIAL_YEAR = Math.max(2027, new Date().getFullYear());
-
-export interface YearTaxRates {
-  year: number;
-  mileageRate: number;
-  trailerRate: number;
-  passengerRate: number;
-  entrepreneurDeductionRate: number;
-  yelMandatoryThreshold: number;
-  yelUnemploymentThreshold: number;
-  yelBaseRate: number;
-  yelDiscountRate: number;
-  reliefInterestRate: number;
-  homeOfficeTier1: number;
-  homeOfficeTier2: number;
-  homeOfficeTier3: number;
-  perDiemFull: number;
-  perDiemPart: number;
-  mealAllowance: number;
-}
-
-/**
- * Year-aware Finnish statutory tax parameters (Verohallinto, ETK / Työeläke.fi, Kela).
- * Preserves exact 2026 rates for closing 2026 returns while applying 2027 rules by default.
- */
-export function getTaxRatesForYear(year: number): YearTaxRates {
-  if (year >= 2027) {
-    return {
-      year,
-      mileageRate: 0.58,                // 0,58 €/km (Verohallinto 2027 decision, 23.10.2026)
-      trailerRate: 0.10,                // +0,10 €/km trailer add-on (perävaunukorotus)
-      passengerRate: 0.04,              // +0,04 €/km per extra business passenger (matkustajakorotus)
-      entrepreneurDeductionRate: 0.055, // 5,5 % Entrepreneur deduction (yrittäjävähennys from 2027)
-      yelMandatoryThreshold: 9758.84,   // 9 758,84 €/yr (YEL minimum 2027, ~813,24 €/mo)
-      yelUnemploymentThreshold: 16033,  // 16 033 €/yr (Yrittäjäkassa / Kela threshold 2027)
-      yelBaseRate: 24.4,                // 24,4 % uniform across all ages
-      yelDiscountRate: 0.22,            // 22 % new-entrepreneur discount for first 48 months (~19,032 %)
-      reliefInterestRate: 4.5,          // 4,5 % reduced late-payment interest (huojennettu viivästyskorko)
-      homeOfficeTier1: 980,             // 980 €/yr (>50 % remote work - retained for sole traders)
-      homeOfficeTier2: 490,             // 490 €/yr (25-50 % remote work)
-      homeOfficeTier3: 245,             // 245 €/yr (occasional remote work)
-      perDiemFull: 55,                  // 55,00 € (>10 h domestic trip, reference)
-      perDiemPart: 25,                  // 25,00 € (>6 h domestic trip, reference)
-      mealAllowance: 13.75              // 13,75 € (ateriakorvaus, reference)
-    };
-  }
-
-  return {
-    year,
-    mileageRate: year === 2026 ? 0.55 : 0.59, // 2026: 0,55 €/km; 2025: 0,59 €/km
-    trailerRate: 0.09,
-    passengerRate: 0.04,
-    entrepreneurDeductionRate: 0.05,    // 5 % Entrepreneur deduction for 2026 and earlier
-    yelMandatoryThreshold: 9423.09,     // 9 423,09 €/yr (YEL minimum 2026)
-    yelUnemploymentThreshold: 15481,    // 15 481 €/yr (Yrittäjäkassa / Kela threshold 2026)
-    yelBaseRate: 24.4,                  // 24,4 % uniform across all ages
-    yelDiscountRate: 0.22,
-    reliefInterestRate: 4.5,
-    homeOfficeTier1: 980,
-    homeOfficeTier2: 490,
-    homeOfficeTier3: 245,
-    perDiemFull: 54,
-    perDiemPart: 25,
-    mealAllowance: 13.5
-  };
-}
+export {
+  DEFAULT_FINANCIAL_YEAR,
+  LATEST_VERIFIED_YEAR,
+  SUPPORTED_TAX_YEARS,
+  TAX_YEARS,
+  VERO_LINKS,
+  getTaxRatesForYear,
+  resolveTaxYearConfig,
+  getVatRatesForDateOrYear,
+  getVatOptionsWithLegacy,
+  type YearTaxRates,
+  type VatRateOption,
+  type TaxYearConfig,
+  type TaxYearHighlight,
+  type TaxYearStatus,
+};
 
 /**
- * Shift Saturday/Sunday ISO dates (YYYY-MM-DD) to the following Monday using pure UTC math.
+ * Shift weekends and Finnish public holidays to the next Finnish business day.
+ * Re-exported alias kept for readability in tax/deadline consumers.
  */
-export function shiftWeekendToNextBusinessDay(isoDate: string): string {
-  const [y, m, d] = isoDate.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  const day = dt.getUTCDay();
-  if (day === 6) dt.setUTCDate(dt.getUTCDate() + 2);
-  else if (day === 0) dt.setUTCDate(dt.getUTCDate() + 1);
-  return dt.toISOString().slice(0, 10);
-}
+export const shiftWeekendToNextBusinessDay = shiftToNextFinnishBusinessDay;
 
 /**
- * Returns the last weekday (Mon-Fri) of January for the given year.
- * Used for interest-free additional prepayment (lisäennakko) before 4,5 % relief interest starts Feb 1.
+ * Returns the last Finnish business day of January for the given year.
+ * Used for interest-free additional prepayment (lisäennakko) before Feb 1 interest starts.
  */
-export function getLastWeekdayOfJanuary(year: number): string {
-  const dt = new Date(Date.UTC(year, 0, 31));
-  const day = dt.getUTCDay();
-  if (day === 6) dt.setUTCDate(dt.getUTCDate() - 1);
-  else if (day === 0) dt.setUTCDate(dt.getUTCDate() - 2);
-  return dt.toISOString().slice(0, 10);
-}
+export const getLastWeekdayOfJanuary = getLastFinnishBusinessDayOfJanuary;
 
 /**
- * Returns the next upcoming monthly VAT return deadline (12th of the second month, weekend-shifted).
+ * Returns the next upcoming monthly VAT return deadline (12th of the second month,
+ * shifted past weekends and Finnish public holidays).
  */
-export function getNextMonthlyVatDueDate(year: number, today: Date = new Date()): string {
-  const todayUtc = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
+export function getNextMonthlyVatDueDate(year: number, today: Date | string = todayPlainDateIso()): string {
+  const todayIso = typeof today === 'string'
+    ? today
+    : formatPlainDateIso({ year: today.getFullYear(), month: today.getMonth() + 1, day: today.getDate() });
   // Monthly deadlines for tax year `year` run from March `year` (Jan period) through February `year + 1` (Dec period)
-  for (let periodMonth = 0; periodMonth < 12; periodMonth++) {
-    const dueMonthDate = new Date(Date.UTC(year, periodMonth + 2, 12));
-    const shifted = shiftWeekendToNextBusinessDay(dueMonthDate.toISOString().slice(0, 10));
-    const shiftedDate = new Date(`${shifted}T00:00:00Z`);
-    if (shiftedDate.getTime() >= todayUtc.getTime()) {
+  for (let periodMonth = 1; periodMonth <= 12; periodMonth++) {
+    const dueMonthZeroBased = periodMonth + 1;
+    const dueYear = year + Math.floor(dueMonthZeroBased / 12);
+    const dueMonth = (dueMonthZeroBased % 12) + 1;
+    const rawDue = formatPlainDateIso({ year: dueYear, month: dueMonth, day: 12 });
+    const shifted = shiftToNextFinnishBusinessDay(rawDue);
+    if (comparePlainDates(shifted, todayIso) >= 0) {
       return shifted;
     }
   }
-  return shiftWeekendToNextBusinessDay(`${year + 1}-02-12`);
+  return shiftToNextFinnishBusinessDay(formatPlainDateIso({ year: year + 1, month: 2, day: 12 }));
 }
-
-export const VERO_CONSTANTS = {
-  MILEAGE_RATE_2027: 0.58,                // 0,58 €/km (Verohallinto decision for 2027)
-  MILEAGE_RATE_2026: 0.55,                // 0,55 €/km (2026)
-  MILEAGE_RATE_2025: 0.59,                // 0,59 €/km (2025)
-  PASSENGER_RATE_2027: 0.04,              // +0,04 €/km per extra business passenger (matkustajakorotus)
-  PASSENGER_RATE_2026: 0.04,
-  TRAILER_RATE_2027: 0.10,                // +0,10 €/km with work trailer (perävaunukorotus)
-  TRAILER_RATE_2026: 0.09,
-  HOME_OFFICE_TIER_1: 980,                // 980 €/yr (>50% remote work - retained for sole traders)
-  HOME_OFFICE_TIER_2: 490,                // 490 €/yr (25% - 50% remote work)
-  HOME_OFFICE_TIER_3: 245,                // 245 €/yr (occasional remote work)
-  STANDARD_VAT_RATE: 25.5,                // 25,5 % (General VAT rate in Finland since 1.9.2024)
-  REDUCED_VAT_RATE_2026: 13.5,            // 13,5 % (Food, restaurants, books, transport, accommodation since 1.1.2026)
-  NEWSPAPER_VAT_RATE: 10,                 // 10 % (Subscribed newspapers & periodicals)
-  VAT_EXEMPTION_THRESHOLD: 20000,         // 20 000 € (Small business threshold / vähäisen toiminnan raja)
-  VAT_ANNUAL_FILING_THRESHOLD: 30000,     // 30 000 € (Threshold for calendar-year VAT returns)
-  VAT_QUARTERLY_FILING_THRESHOLD: 100000, // 100 000 € (Threshold for quarterly VAT returns)
-  YEL_MANDATORY_THRESHOLD_2027: 9758.84,  // 9 758,84 €/yr (Statutory minimum annual YEL income 2027)
-  YEL_MANDATORY_THRESHOLD: 9758.84,       // Current default (2027)
-  YEL_UNEMPLOYMENT_THRESHOLD_2027: 16033, // 16 033 €/yr (Yrittäjäkassa & Kela threshold 2027)
-  YEL_UNEMPLOYMENT_THRESHOLD_2026: 15481, // 15 481 €/yr (2026)
-  YEL_BASE_RATE_2027: 24.4,               // 24,4 % uniform rate across all ages (22% discount first 48 mo)
-  YEL_BASE_RATE_2026: 24.4,
-  RELIEF_INTEREST_RATE_2027: 4.5,         // 4,5 % reduced late-payment interest (huojennettu viivästyskorko)
-  ENTREPRENEURIAL_DEDUCTION_RATE_2027: 0.055, // 5,5 % Entrepreneur deduction (yrittäjävähennys, from 2027)
-  ENTREPRENEURIAL_DEDUCTION_RATE: 0.055   // Current default (2027); use getTaxRatesForYear(year) for year-exact math
-};
-
-/**
- * Official verified canonical URLs on Vero.fi (English self-employed guidance where available)
- */
-export const VERO_LINKS = {
-  OMAVERO: 'https://www.vero.fi/en/e-file/mytax/',
-  PREPAYMENT_TAX: 'https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/tax-prepayment/',
-  ADDITIONAL_PREPAYMENT: 'https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/tax-prepayment/additional-prepayment/',
-  VAT: 'https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/vat/',
-  BUSINESS_TAX_RETURN_FORM_5: 'https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/taxation-of-self-employed-individuals/',
-  FORM_5_GUIDE: 'https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/taxation-of-self-employed-individuals/instructions-for-filing/',
-  ENTREPRENEUR_DEDUCTION: 'https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/taxation-of-self-employed-individuals/deductions/deduction-for-entrepreneurs/',
-  MILEAGE_DEDUCTION: 'https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/taxation-of-self-employed-individuals/deductions/vehicle-expenses/',
-  TEMPORARY_WORK_TRIPS: 'https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/taxation-of-self-employed-individuals/deductions/temporary-work-trips-and-the-additional-deduction/',
-  HOME_OFFICE_DEDUCTION: 'https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/taxation-of-self-employed-individuals/deductions/rent-of-a-workspace/',
-  YEL_INSURANCE: 'https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/taxation-of-self-employed-individuals/deductions/pension-premiums-yel/'
-};
-
-export interface VatRateOption {
-  rate: number;
-  label: string;
-  categoryTag: string;
-  description: string;
-  isStandard?: boolean;
-}
-
-export const OFFICIAL_VAT_RATES: VatRateOption[] = [
-  {
-    rate: 25.5,
-    label: '25.5 % - General VAT rate',
-    categoryTag: 'Services, consulting, general goods',
-    description: 'General VAT rate in Finland since 1.9.2024 (IT services, consulting, general sales)',
-    isStandard: true
-  },
-  {
-    rate: 13.5,
-    label: '13.5 % - Reduced VAT rate',
-    categoryTag: 'Food, restaurants, books, transport, accommodation',
-    description: 'Effective 1.1.2026 (unchanged in 2027) for groceries, restaurant meals, books, passenger transport, and accommodation'
-  },
-  {
-    rate: 10,
-    label: '10 % - Reduced VAT rate',
-    categoryTag: 'Newspapers & periodicals',
-    description: 'Applies to subscribed and single-copy newspapers and magazines'
-  },
-  {
-    rate: 0,
-    label: '0 % - Zero rate / Tax-exempt',
-    categoryTag: 'International B2B, exports, start-up grant (starttiraha)',
-    description: 'VAT reverse charge B2B EU sales, export sales, and start-up grants'
-  }
-];
-
-export const OFFICIAL_VAT_RATES_2026 = OFFICIAL_VAT_RATES;
 
 export const veroTaxEngine = {
   /**
    * Timezone-safe year extractor from ISO date string (YYYY-MM-DD)
    */
   extractYear: (dateStr?: string): number => {
-    if (!dateStr) return new Date().getFullYear();
-    const match = dateStr.match(/^(\d{4})/);
-    if (match) return parseInt(match[1], 10);
-    const parsed = new Date(dateStr).getFullYear();
-    return isNaN(parsed) ? new Date().getFullYear() : parsed;
+    return extractPlainYear(dateStr);
   },
 
   /**
@@ -251,7 +132,7 @@ export const veroTaxEngine = {
     taxSettings?: TaxSettings,
     incomeMode: IncomeCalculationMode = 'all_issued',
     yearOverride?: number
-  ): LedgerSummary2026 => {
+  ): LedgerSummary => {
     const settings: TaxSettings = taxSettings || {
       vatPeriod: 'year',
       personalTaxRate: 13.0,
@@ -471,30 +352,20 @@ export const veroTaxEngine = {
   },
 
   /**
-   * Helper to determine dynamic deadline status relative to today's date
+   * Helper to determine dynamic deadline status relative to today's local calendar date
    */
   resolveDeadlineStatus: (dueDateStr: string): 'upcoming' | 'due_soon' | 'overdue' => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const due = new Date(dueDateStr);
-    due.setHours(0, 0, 0, 0);
-
-    const diffDays = Math.round((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-
+    const diffDays = veroTaxEngine.getDaysRemaining(dueDateStr);
     if (diffDays < 0) return 'overdue';
     if (diffDays <= 14) return 'due_soon';
     return 'upcoming';
   },
 
   /**
-   * Helper to calculate days remaining until a deadline
+   * Helper to calculate exact calendar days remaining until a deadline (DST-safe)
    */
   getDaysRemaining: (dueDateStr: string): number => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const due = new Date(dueDateStr);
-    due.setHours(0, 0, 0, 0);
-    return Math.round((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+    return diffPlainDateDays(todayPlainDateIso(), dueDateStr);
   },
 
   /**

@@ -5,7 +5,7 @@ import {
   parseAndValidateBackupJson,
   validateBackupPayload,
 } from '../backupValidation';
-import { storageService } from '../storageService';
+import { storageService, areEntitiesSemanticallyEqual, normalizeInvoiceForDiff } from '../storageService';
 import {
   buildAutoSummaryNote,
   plural,
@@ -329,5 +329,113 @@ describe('storageService validation, app marker & dirtyCount healing', () => {
     expect(storageService.getSyncMetadata().lastModifiedAt).toBe(modBefore);
     expect(storageService.getAuditLogs().length).toBe(logsBefore);
     expect(storageService.getInvoices()).toHaveLength(1);
+  });
+
+  it('treats Paid/Unpaid toggle round-trips as zero diff and prevents progressive dirtyCount growth', () => {
+    const baseInvoice: Invoice = {
+      ...syntheticInvoice,
+      isPaid: false,
+      updatedAt: '2027-01-15T10:00:00.000Z',
+      version: 1,
+      deletedAt: null,
+    };
+    const baseState = {
+      invoices: [baseInvoice],
+      expenses: [],
+      salesSettlements: [],
+      mileageEntries: [],
+      customers: [],
+      homeOffice: {},
+    };
+
+    // Toggle UNPAID -> PAID -> UNPAID with bumped updatedAt, version, and omitted/undefined paidDate
+    const toggledBack: Invoice = {
+      ...baseInvoice,
+      isPaid: false,
+      paidDate: undefined,
+      updatedAt: '2027-01-15T12:00:00.000Z',
+      version: 11,
+    };
+    const afterRoundTrip = { ...baseState, invoices: [toggledBack] };
+    expect(snapshotService.compareStates(baseState, afterRoundTrip).totalChanges).toBe(0);
+
+    // Omitted isPaid vs explicit isPaid: false are semantically equal
+    const { isPaid: _ignored, ...withoutIsPaid } = baseInvoice;
+    expect(
+      areEntitiesSemanticallyEqual(
+        normalizeInvoiceForDiff(withoutIsPaid as Invoice),
+        normalizeInvoiceForDiff(baseInvoice)
+      )
+    ).toBe(true);
+
+    // Different key order produces zero diff
+    const reordered = {
+      items: baseInvoice.items,
+      isPaid: false,
+      id: baseInvoice.id,
+      invoiceNumber: baseInvoice.invoiceNumber,
+      invoiceDate: baseInvoice.invoiceDate,
+      dueDate: baseInvoice.dueDate,
+      paymentDuration: baseInvoice.paymentDuration,
+      referenceNumber: baseInvoice.referenceNumber,
+      referenceFormat: baseInvoice.referenceFormat,
+      senderName: baseInvoice.senderName,
+      senderBusinessId: baseInvoice.senderBusinessId,
+      senderAddress: baseInvoice.senderAddress,
+      senderIban: baseInvoice.senderIban,
+      senderBic: baseInvoice.senderBic,
+      senderEmail: baseInvoice.senderEmail,
+      senderPhone: baseInvoice.senderPhone,
+      recipientName: baseInvoice.recipientName,
+      recipientBusinessId: baseInvoice.recipientBusinessId,
+      recipientEmail: baseInvoice.recipientEmail,
+      recipientAddress: baseInvoice.recipientAddress,
+      message: baseInvoice.message,
+      vatIncluded: baseInvoice.vatIncluded,
+      createdAt: baseInvoice.createdAt,
+      updatedAt: '2027-01-16T08:00:00.000Z',
+      version: 99,
+    } as Invoice;
+    expect(snapshotService.compareStates(baseState, { ...baseState, invoices: [reordered] }).totalChanges).toBe(0);
+
+    // Real paidDate change counts as 1 modified record (never 2..10)
+    const paidBase: Invoice = { ...baseInvoice, isPaid: true, paidDate: '2026-12-30' };
+    const paidLater: Invoice = { ...paidBase, paidDate: '2027-01-01', version: 12, updatedAt: '2027-01-01T11:00:00.000Z' };
+    const paidDiff = snapshotService.compareStates(
+      { ...baseState, invoices: [paidBase] },
+      { ...baseState, invoices: [paidLater] }
+    );
+    expect(paidDiff.totalChanges).toBe(1);
+    expect(paidDiff.items[0].changeType).toBe('modified');
+  });
+
+  it('does not bump dirtyCount, version, or audit logs on repeated no-op or toggle updates', () => {
+    storageService.saveInvoice(syntheticInvoice);
+    expect(storageService.getSyncMetadata().dirtyCount).toBe(1);
+    const logsAfterCreate = storageService.getAuditLogs().length;
+
+    // No-op re-save
+    storageService.saveInvoice({ ...syntheticInvoice });
+    expect(storageService.getSyncMetadata().dirtyCount).toBe(1);
+    expect(storageService.getAuditLogs().length).toBe(logsAfterCreate);
+
+    // Toggle PAID -> UNPAID 5 times with zero snapshots saved yet: dirtyCount remains 1, never 11
+    for (let i = 0; i < 5; i++) {
+      const current = storageService.getInvoices()[0];
+      storageService.saveInvoice({ ...current, isPaid: true, paidDate: '2027-01-01' });
+      const paid = storageService.getInvoices()[0];
+      const { paidDate: _pd, ...rest } = paid;
+      storageService.saveInvoice({ ...rest, isPaid: false });
+    }
+    expect(storageService.getSyncMetadata().dirtyCount).toBe(1);
+  });
+
+  it('reconcileDirtyCount settles to exact changed-record count when baseline is empty', async () => {
+    snapshotService.invalidateHeadCache();
+    storageService.saveInvoice(syntheticInvoice);
+    storageService.setDirtyCount(10); // Simulate legacy stale inflated counter
+    const reconciled = await snapshotService.reconcileDirtyCount();
+    expect(reconciled).toBe(1);
+    expect(storageService.getSyncMetadata().dirtyCount).toBe(1);
   });
 });

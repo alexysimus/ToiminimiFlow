@@ -12,7 +12,7 @@ Toiminimi Flow is tailored for Finnish individual sole proprietors (*toiminimi /
 4. **Verohallinto 2026–2027 Decisions**: Annual statutory allowances for travel expenses (23.10.2026 decision for 2027) and home office deductions.
 5. **Self-Employed Persons' Pensions Act (*Yrittäjän eläkelaki / YEL 1272/2006*)**: Governs statutory pension, social security insurance, and Kela unemployment thresholds.
 
-All statutory constants and calculation methods are codified in [`services/veroTaxEngine.ts`](../services/veroTaxEngine.ts).
+All statutory constants, VAT schedules, highlights, and primary source links live in the single-source-of-truth registry [`services/taxYears.ts`](../services/taxYears.ts), consumed by [`services/veroTaxEngine.ts`](../services/veroTaxEngine.ts). See [`docs/ANNUAL_TAX_UPDATE.md`](ANNUAL_TAX_UPDATE.md) for the yearly autumn update checklist.
 
 ---
 
@@ -83,7 +83,7 @@ Finland operates with updated VAT statutes:
 | **0.0 %** | Zero rate / Tax-exempt | EU B2B reverse charge (*käännetty verovelvollisuus*), exports, start-up grant (*starttiraha*). |
 
 - **VAT Exemption Threshold**: Annual turnover under **€20,000 / year** qualifies for small business VAT exemption (*vähäinen toiminta*; unchanged in 2027). The former €30,000 lower-limit relief (*alarajahuojennus*) was abolished 1.1.2025 (last retroactive claims for 2024 periods expire **31.12.2027**).
-- **VAT Return Filing Deadlines** (weekend dates shift to the next business day):
+- **VAT Return Filing Deadlines** (weekends and official Finnish public holidays shift to the next Finnish business day via [`services/finnishCalendar.ts`](../services/finnishCalendar.ts)):
   - Annual: End of February of following year for turnover < €30,000 (**Monday, 1.3.2027** for 2026, because 28.2.2027 is a Sunday).
   - Quarterly: 12th of the second month after quarter end (May 12, Aug 12, Nov 12, Feb 12).
   - Monthly: 12th of the second month.

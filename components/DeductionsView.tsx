@@ -4,7 +4,8 @@ import {
   Info, Check, AlertCircle, HelpCircle, ArrowRight 
 } from 'lucide-react';
 import { storageService } from '../services/storageService';
-import { VERO_LINKS, veroTaxEngine, getTaxRatesForYear, DEFAULT_FINANCIAL_YEAR } from '../services/veroTaxEngine';
+import { VERO_LINKS, veroTaxEngine, resolveTaxYearConfig, getTaxRatesForYear, DEFAULT_FINANCIAL_YEAR } from '../services/veroTaxEngine';
+import { todayPlainDateIso } from '../services/finnishCalendar';
 import { 
   formatFinnishCurrency, formatFinnishDate, formatFinnishPercent, formatFinnishNumber, parseFinnishNumber 
 } from '../services/formatUtils';
@@ -14,12 +15,13 @@ export const DeductionsView: React.FC = () => {
   const [currentYear, setCurrentYear] = useState<number>(
     () => storageService.getTaxSettings().financialYear || DEFAULT_FINANCIAL_YEAR
   );
-  const yearRates = getTaxRatesForYear(currentYear);
+  const yearConfig = resolveTaxYearConfig(currentYear);
+  const yearRates = yearConfig.rates;
   const [mileageEntries, setMileageEntries] = useState<MileageEntry[]>([]);
   const [homeOffice, setHomeOffice] = useState<HomeOfficeDeduction>(() => storageService.getHomeOfficeDeduction(currentYear));
   
   // Trip form state
-  const [date, setDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState<string>(todayPlainDateIso());
   const [route, setRoute] = useState<string>('');
   const [kilometers, setKilometers] = useState<string>('');
   const [purpose, setPurpose] = useState<string>('');
@@ -392,7 +394,7 @@ const tripDeduction = trip.kilometers * ((trip.ratePerKm || tripRates.mileageRat
           <div className="p-3.5 bg-blue-50/70 border border-blue-200/70 rounded-xl flex items-start space-x-2.5 text-xs text-blue-900">
             <Info size={16} className="text-[#003580] shrink-0 mt-0.5" />
             <p className="leading-relaxed">
-              <strong>Statute note ({currentYear}):</strong> While wage earners (<em>palkansaajat</em>) can no longer claim the formula workspace deduction as of 1.1.2026, self-employed business operators (<em>liikkeen- ja ammatinharjoittajat</em>) retain the right to deduct workspace expenses on Business Tax Return <strong>Form 5</strong> (confirmed for 2027).
+              <strong>Statute note ({currentYear}):</strong> {yearConfig.workspaceStatuteNote}
             </p>
           </div>
 

@@ -11,7 +11,8 @@ import {
 } from 'lucide-react';
 import { storageService } from '../services/storageService';
 import { receiptFileService } from '../services/receiptFileService';
-import { veroTaxEngine, getTaxRatesForYear, DEFAULT_FINANCIAL_YEAR, VERO_LINKS } from '../services/veroTaxEngine';
+import { veroTaxEngine, resolveTaxYearConfig, getTaxRatesForYear, DEFAULT_FINANCIAL_YEAR, VERO_LINKS } from '../services/veroTaxEngine';
+import { todayPlainDateIso } from '../services/finnishCalendar';
 import { calculateInvoiceItemTotals, calculateInvoiceTotals } from '../services/invoiceCalculations';
 import { generateInvoicePDF } from '../services/pdfService';
 import { PrepaymentGuideModal } from './PrepaymentGuideModal';
@@ -126,7 +127,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   // Real-time Finnish Vero Tax & Accounting Engine
   const currentYear = taxSettings.financialYear || DEFAULT_FINANCIAL_YEAR;
   const calendarYear = new Date().getFullYear();
-  const yearRates = getTaxRatesForYear(currentYear);
+  const yearConfig = resolveTaxYearConfig(currentYear);
+  const yearRates = yearConfig.rates;
   const mileageEntries = storageService.getMileageEntries();
   const homeOffice = storageService.getHomeOfficeDeduction(currentYear);
   const isHomeOfficeDefault = !storageService.isHomeOfficeConfigured(currentYear) && homeOffice.method === 'tier_1';
@@ -162,10 +164,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const handleTogglePaid = (e: React.MouseEvent, inv: Invoice) => {
     e.stopPropagation();
     const isNowPaid = !inv.isPaid;
-    const updatedInvoice: Invoice = { 
-      ...inv, 
+    const { paidDate: existingPaidDate, ...rest } = inv;
+    const updatedInvoice: Invoice = {
+      ...rest,
       isPaid: isNowPaid,
-      paidDate: isNowPaid ? (inv.paidDate || new Date().toISOString().split('T')[0]) : undefined
+      ...(isNowPaid ? { paidDate: existingPaidDate || todayPlainDateIso() } : {}),
     };
     storageService.saveInvoice(updatedInvoice);
     refreshData();
@@ -439,6 +442,20 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             </div>
           </div>
         </div>
+
+        {/* Provisional Tax Year Notice (unpublished future year or archived fallback) */}
+        {yearConfig.status === 'fallback' && (
+          <div className="px-3.5 py-2.5 bg-amber-50/90 border border-amber-200 rounded-xl text-xs text-amber-950 flex items-start sm:items-center gap-2">
+            <Info size={15} className="text-amber-700 shrink-0 mt-0.5 sm:mt-0" />
+            <span className="leading-relaxed">
+              {currentYear > yearConfig.effectiveFromYear ? (
+                <>Tax rates for <strong>{currentYear}</strong> are not published yet. Showing <strong>{yearConfig.effectiveFromYear}</strong> rates as an estimate.</>
+              ) : (
+                <>Tax rates for <strong>{currentYear}</strong> are outside the verified archive. Showing <strong>{yearConfig.effectiveFromYear}</strong> rates as an estimate.</>
+              )}
+            </span>
+          </div>
+        )}
 
         {/* Active Tax Year Advisory (when viewing a prior year) */}
         {currentYear < calendarYear && (
@@ -877,6 +894,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                 ) : (
                   filteredInvoices.map((inv) => {
                     const gross = calculateInvoiceTotals(inv).total;
+                    const invYear = veroTaxEngine.extractYear(inv.invoiceDate);
+                    const isCrossYear = invYear !== currentYear;
                     return (
                       <tr 
                         key={inv.id} 
@@ -884,7 +903,17 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                         className="hover:bg-slate-50/80 transition cursor-pointer"
                       >
                         <td className="py-3.5 px-4 font-mono font-bold text-slate-900 whitespace-nowrap">
-                          #{inv.invoiceNumber}
+                          <div className="inline-flex items-center gap-1.5">
+                            <span>#{inv.invoiceNumber}</span>
+                            {isCrossYear && (
+                              <span
+                                className="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 font-sans text-[11px] font-semibold"
+                                title={`Invoice dated in tax year ${invYear}`}
+                              >
+                                {invYear}
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="py-3.5 px-4 font-semibold text-slate-800 max-w-xs min-w-0">
                           <TextReveal text={inv.recipientName} label="Customer" />
@@ -1099,6 +1128,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                         <span className="font-mono font-bold text-xs text-[#003580] bg-blue-50 px-2.5 py-1 rounded-lg shrink-0">
                           #{inv.invoiceNumber}
                         </span>
+                        {veroTaxEngine.extractYear(inv.invoiceDate) !== currentYear && (
+                          <span className="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-semibold shrink-0">
+                            {veroTaxEngine.extractYear(inv.invoiceDate)}
+                          </span>
+                        )}
                         <span className="font-bold text-sm text-slate-900 truncate">
                           {inv.recipientName || 'Unnamed Customer'}
                         </span>

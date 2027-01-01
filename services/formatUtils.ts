@@ -1,3 +1,5 @@
+import { parsePlainDateIso } from './finnishCalendar';
+
 /**
  * Finnish Localization Utilities (SFS 4175 Standard)
  * 
@@ -44,6 +46,12 @@ export const formatFinnishPercent = (pct: number, decimals: number = 1): string 
 
 export const formatFinnishDate = (dateStr: string | Date | undefined): string => {
   if (!dateStr) return '';
+  if (typeof dateStr === 'string') {
+    const plain = parsePlainDateIso(dateStr);
+    if (plain) {
+      return `${plain.day}.${plain.month}.${plain.year}`;
+    }
+  }
   const d = typeof dateStr === 'string' ? new Date(dateStr) : dateStr;
   if (isNaN(d.getTime())) return '';
   return `${d.getDate()}.${d.getMonth() + 1}.${d.getFullYear()}`;

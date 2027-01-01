@@ -251,7 +251,7 @@ export interface Form5Breakdown {
   taxableBusinessIncome: number; // Business result after entrepreneur deduction (94.5% from 2027, 95% in 2026)
 }
 
-export interface LedgerSummary2026 {
+export interface LedgerSummary {
   financialYear: number;
   incomeMode: IncomeCalculationMode;
   

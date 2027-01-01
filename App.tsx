@@ -21,6 +21,7 @@ import { TaxYearSwitcher } from './components/ui/TaxYearSwitcher';
 import { Tab, SyncMetadata } from './types';
 import { VERO_LINKS, DEFAULT_FINANCIAL_YEAR } from './services/veroTaxEngine';
 import { storageService } from './services/storageService';
+import { snapshotService, plural } from './services/snapshotService';
 import { receiptFileService } from './services/receiptFileService';
 import { useArchiveFolder } from './hooks/useArchiveFolder';
 
@@ -48,7 +49,10 @@ const App: React.FC = () => {
   }, []);
 
   // Listen to synchronous storage & year-switch events for real-time header reactivity (0ms latency)
+  // and reconcile dirtyCount against the active HEAD snapshot so toggling back returns to 0.
   useEffect(() => {
+    void snapshotService.reconcileDirtyCount();
+
     const handleStorageUpdated = (e: any) => {
       if (e.detail) {
         setSyncMeta(e.detail);
@@ -57,6 +61,7 @@ const App: React.FC = () => {
       }
       setActiveYear(storageService.getTaxSettings().financialYear || DEFAULT_FINANCIAL_YEAR);
       setAvailableYears(storageService.getAvailableFinancialYears());
+      void snapshotService.reconcileDirtyCount();
     };
     const handleYearChanged = (e: Event) => {
       const year = (e as CustomEvent<{ year?: number }>).detail?.year;
@@ -292,8 +297,8 @@ const App: React.FC = () => {
               <button
                 onClick={() => setIsSnapshotModalOpen(true)}
                 className="px-3 sm:px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 active:scale-95 text-white text-xs font-semibold rounded-xl shadow-xs transition-all duration-200 flex items-center space-x-1.5 min-h-[40px]"
-                title={`${syncMeta.dirtyCount} unsaved edit(s). Click to review and save a snapshot.`}
-                aria-label={`Save Snapshot (${syncMeta.dirtyCount} unsaved)`}
+                title={`${syncMeta.dirtyCount} unsaved ${plural(syncMeta.dirtyCount, 'change')}. Click to review and save a snapshot.`}
+                aria-label={`Save Snapshot (${syncMeta.dirtyCount} unsaved ${plural(syncMeta.dirtyCount, 'change')})`}
               >
                 <Bookmark size={15} className="shrink-0" />
                 <span className="hidden sm:inline">Save Snapshot</span>

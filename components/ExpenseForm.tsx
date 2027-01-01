@@ -13,6 +13,8 @@ import {
 import { formatFinnishCurrency } from '../services/formatUtils';
 import { useArchiveFolder } from '../hooks/useArchiveFolder';
 import { ArchiveFolderBadge } from './ui/ArchiveFolderBadge';
+import { getVatOptionsWithLegacy, resolveTaxYearConfig } from '../services/taxYears';
+import { extractPlainYear } from '../services/finnishCalendar';
 
 const ExpenseForm: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -161,7 +163,7 @@ const ExpenseForm: React.FC = () => {
       description: '', 
       amount: 0, 
       category: ExpenseCategory.SERVICE,
-      vatRate: 25.5
+      vatRate: resolveTaxYearConfig(extractPlainYear(expense.paymentDate)).defaultVatRate
     };
     setExpense(prev => ({ ...prev, items: [...prev.items, newItem] }));
   };
@@ -438,14 +440,13 @@ const ExpenseForm: React.FC = () => {
                     <div>
                       <label className="text-xs font-semibold text-slate-700 block mb-1">VAT Rate</label>
                       <select 
-                        value={item.vatRate !== undefined ? item.vatRate : 25.5} 
+                        value={item.vatRate !== undefined ? item.vatRate : resolveTaxYearConfig(extractPlainYear(expense.paymentDate)).defaultVatRate} 
                         onChange={(e) => updateItem(index, 'vatRate', parseFloat(e.target.value))} 
                         className="w-full bg-white border border-slate-200 rounded-xl text-base sm:text-sm text-slate-900 px-2 py-2 font-medium focus:outline-none focus:ring-2 focus:ring-[#003580] min-h-[44px]"
                       >
-                        <option value={25.5}>25,5 % (General VAT rate)</option>
-                        <option value={13.5}>13,5 % (Reduced VAT rate)</option>
-                        <option value={10}>10 % (Periodicals)</option>
-                        <option value={0}>0 % (Tax-exempt / Zero rate)</option>
+                        {getVatOptionsWithLegacy(expense.paymentDate, item.vatRate).map((opt) => (
+                          <option key={opt.rate} value={opt.rate}>{opt.label}</option>
+                        ))}
                       </select>
                     </div>
 

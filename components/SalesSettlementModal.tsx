@@ -3,6 +3,8 @@ import { CreditCard, Check, Info } from 'lucide-react';
 import { SalesSettlement } from '../types';
 import { storageService } from '../services/storageService';
 import { formatFinnishCurrency, parseFinnishNumber } from '../services/formatUtils';
+import { getVatOptionsWithLegacy, resolveTaxYearConfig } from '../services/taxYears';
+import { extractPlainYear, todayPlainDateIso } from '../services/finnishCalendar';
 import { BottomSheet } from './ui/BottomSheet';
 
 interface SalesSettlementModalProps {
@@ -17,10 +19,10 @@ export const SalesSettlementModal: React.FC<SalesSettlementModalProps> = ({
   onSuccess
 }) => {
   const [provider, setProvider] = useState<SalesSettlement['provider']>('iZettle');
-  const [date, setDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState<string>(todayPlainDateIso());
   const [grossAmount, setGrossAmount] = useState<string>('');
   const [feeAmount, setFeeAmount] = useState<string>('');
-  const [vatRate, setVatRate] = useState<number>(25.5);
+  const [vatRate, setVatRate] = useState<number>(() => resolveTaxYearConfig(extractPlainYear(todayPlainDateIso())).defaultVatRate);
   const [description, setDescription] = useState<string>('');
 
   const grossNum = parseFinnishNumber(grossAmount);
@@ -119,18 +121,18 @@ export const SalesSettlementModal: React.FC<SalesSettlementModalProps> = ({
         <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1">Applicable VAT Rate (ALV)</label>
           <div className="grid grid-cols-4 gap-2">
-            {[25.5, 13.5, 10, 0].map(rate => (
+            {getVatOptionsWithLegacy(date, vatRate).map(opt => (
               <button
                 type="button"
-                key={rate}
-                onClick={() => setVatRate(rate)}
+                key={opt.rate}
+                onClick={() => setVatRate(opt.rate)}
                 className={`py-2 text-xs font-medium rounded-xl border transition min-h-[44px] ${
-                  vatRate === rate 
+                  vatRate === opt.rate 
                     ? 'bg-[#003580] text-white border-[#003580] shadow-xs font-bold' 
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                 }`}
               >
-                {rate.toString().replace('.', ',')}&nbsp;%
+                {opt.rate.toString().replace('.', ',')}&nbsp;%
               </button>
             ))}
           </div>

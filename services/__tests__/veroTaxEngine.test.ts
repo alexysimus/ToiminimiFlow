@@ -5,7 +5,6 @@ import {
   getNextMonthlyVatDueDate,
   getTaxRatesForYear,
   shiftWeekendToNextBusinessDay,
-  VERO_CONSTANTS,
   VERO_LINKS,
   veroTaxEngine,
 } from '../veroTaxEngine';
@@ -79,11 +78,6 @@ describe('veroTaxEngine 2026 vs 2027 statutory rules', () => {
     expect(r2027.homeOfficeTier1).toBe(980);
     expect(r2027.homeOfficeTier2).toBe(490);
     expect(r2027.homeOfficeTier3).toBe(245);
-
-    expect(VERO_CONSTANTS.ENTREPRENEURIAL_DEDUCTION_RATE_2027).toBe(0.055);
-    expect(VERO_CONSTANTS.MILEAGE_RATE_2027).toBe(0.58);
-    expect(VERO_CONSTANTS.YEL_MANDATORY_THRESHOLD_2027).toBe(9758.84);
-    expect(VERO_CONSTANTS.YEL_UNEMPLOYMENT_THRESHOLD_2027).toBe(16033);
   });
 
   it('applies 5% entrepreneur deduction in 2026 and 5.5% in 2027 on identical profit', () => {
