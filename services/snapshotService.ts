@@ -286,8 +286,21 @@ export const snapshotService = {
       (c) => c.businessId || c.email || ''
     );
 
-    // 6. Tax Settings
-    if (JSON.stringify(baseState?.taxSettings) !== JSON.stringify(targetState?.taxSettings)) {
+    // Helper: Copy object without volatile/view-only keys before comparison
+    const stripVolatileKeys = (obj: Record<string, any> | undefined, keys: string[]): Record<string, any> => {
+      if (!obj || typeof obj !== 'object') return {};
+      const copy = { ...obj };
+      for (const k of keys) {
+        delete copy[k];
+      }
+      return copy;
+    };
+
+    // 6. Tax Settings (ignore view-only incomeMode preference and updatedAt timestamp)
+    if (
+      JSON.stringify(stripVolatileKeys(baseState?.taxSettings, ['incomeMode', 'updatedAt'])) !==
+      JSON.stringify(stripVolatileKeys(targetState?.taxSettings, ['incomeMode', 'updatedAt']))
+    ) {
       items.push({
         entityType: 'taxSettings',
         changeType: 'modified',
@@ -297,8 +310,11 @@ export const snapshotService = {
       });
     }
 
-    // 7. Business Info
-    if (JSON.stringify(baseState?.businessInfo) !== JSON.stringify(targetState?.businessInfo)) {
+    // 7. Business Info (ignore updatedAt timestamp)
+    if (
+      JSON.stringify(stripVolatileKeys(baseState?.businessInfo, ['updatedAt'])) !==
+      JSON.stringify(stripVolatileKeys(targetState?.businessInfo, ['updatedAt']))
+    ) {
       items.push({
         entityType: 'business',
         changeType: 'modified',

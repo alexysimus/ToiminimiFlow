@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Save, Plus, Trash2, Building, ShieldCheck, CreditCard, CheckCircle2, AlertCircle, QrCode, Barcode } from 'lucide-react';
 import { BusinessInfo, BankAccount, TaxSettings } from '../types';
 import { storageService } from '../services/storageService';
-import { formatFinnishIban } from '../services/formatUtils';
+import { caretIndexAfterAlnumCount, formatFinnishIban, formatIbanForInput, sanitizeIbanInput } from '../services/formatUtils';
 import { getIbanCountry, isFinnishIban, validateBic, validateIban } from '../services/paymentCodeService';
 
 const BusinessInfoForm: React.FC = () => {
@@ -25,8 +25,37 @@ const BusinessInfoForm: React.FC = () => {
   }, []);
 
   const handleSave = () => {
-    storageService.saveBusinessInfo(info);
-    storageService.saveTaxSettings(taxSettings);
+    const normalizedInfo: BusinessInfo = {
+      ...info,
+      bankAccounts: info.bankAccounts.map((acc) => ({
+        ...acc,
+        iban: sanitizeIbanInput(acc.iban),
+      })),
+    };
+
+    const stripFields = (obj: Record<string, any>, keys: string[]) => {
+      const copy = { ...obj };
+      for (const k of keys) delete copy[k];
+      return copy;
+    };
+
+    const savedInfo = storageService.getBusinessInfo();
+    const infoChanged =
+      JSON.stringify(stripFields(savedInfo, ['updatedAt'])) !==
+      JSON.stringify(stripFields(normalizedInfo, ['updatedAt']));
+
+    const savedTax = storageService.getTaxSettings();
+    const taxChanged =
+      JSON.stringify(stripFields(savedTax, ['updatedAt', 'incomeMode'])) !==
+      JSON.stringify(stripFields(taxSettings, ['updatedAt', 'incomeMode']));
+
+    if (infoChanged) {
+      storageService.saveBusinessInfo(normalizedInfo);
+      setInfo(normalizedInfo);
+    }
+    if (taxChanged) {
+      storageService.saveTaxSettings({ ...taxSettings, incomeMode: savedTax.incomeMode });
+    }
     setSaveSuccess(true);
     setTimeout(() => setSaveSuccess(false), 3000);
   };
@@ -52,6 +81,50 @@ const BusinessInfoForm: React.FC = () => {
         ...prev,
         [id]: { ...prev[id], [field]: false }
       }));
+    }
+  };
+
+  const handleIbanChange = (id: string, e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const rawValue = input.value;
+    const caret = input.selectionStart ?? rawValue.length;
+    const alnumBeforeCaret = (rawValue.slice(0, caret).match(/[A-Za-z0-9]/g) || []).length;
+    const cleaned = sanitizeIbanInput(rawValue);
+    const formatted = formatIbanForInput(cleaned);
+    const nextCaret = caretIndexAfterAlnumCount(formatted, Math.min(alnumBeforeCaret, cleaned.length));
+
+    updateAccount(id, 'iban', cleaned);
+    requestAnimationFrame(() => {
+      if (document.activeElement === input) {
+        input.setSelectionRange(nextCaret, nextCaret);
+      }
+    });
+  };
+
+  const handleIbanKeyDown = (id: string, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Backspace') return;
+    const input = e.currentTarget;
+    const start = input.selectionStart;
+    const end = input.selectionEnd;
+    if (start === null || end === null || start !== end || start <= 0) return;
+
+    if (input.value[start - 1] === ' ') {
+      e.preventDefault();
+      const before = input.value.slice(0, start - 1);
+      const after = input.value.slice(end);
+      const alnumBefore = (before.match(/[A-Za-z0-9]/g) || []).length;
+      const targetAlnumCount = Math.max(0, alnumBefore - 1);
+      const combined = before.slice(0, -1) + after;
+      const cleaned = sanitizeIbanInput(combined);
+      const formatted = formatIbanForInput(cleaned);
+      const nextCaret = caretIndexAfterAlnumCount(formatted, targetAlnumCount);
+
+      updateAccount(id, 'iban', cleaned);
+      requestAnimationFrame(() => {
+        if (document.activeElement === input) {
+          input.setSelectionRange(nextCaret, nextCaret);
+        }
+      });
     }
   };
 
@@ -295,14 +368,18 @@ const BusinessInfoForm: React.FC = () => {
                     <label htmlFor={`bank-iban-${acc.id}`} className="block text-xs font-semibold text-slate-600 mb-1">IBAN Account Number</label>
                     <input 
                       id={`bank-iban-${acc.id}`}
+                      type="text"
+                      inputMode="text"
+                      autoComplete="off"
                       placeholder="FI21 1234 5600 0007 85"
-                      value={acc.iban}
+                      value={formatIbanForInput(acc.iban)}
                       autoCorrect="off"
-                      autoCapitalize="none"
+                      autoCapitalize="characters"
                       spellCheck={false}
                       aria-invalid={showIbanError ? 'true' : 'false'}
                       aria-describedby={showIbanError ? `bank-iban-err-${acc.id}` : undefined}
-                      onChange={(e) => updateAccount(acc.id, 'iban', e.target.value)}
+                      onChange={(e) => handleIbanChange(acc.id, e)}
+                      onKeyDown={(e) => handleIbanKeyDown(acc.id, e)}
                       onBlur={() => markBankFieldTouched(acc.id, 'iban')}
                       className={`w-full bg-white border rounded-xl px-3 py-2 text-base sm:text-xs font-mono font-medium text-slate-900 focus:ring-1 focus:ring-[#003580] min-h-[44px] ${
                         showIbanError ? 'border-rose-400 bg-rose-50/40' : ibanValid ? 'border-emerald-300' : 'border-slate-200'

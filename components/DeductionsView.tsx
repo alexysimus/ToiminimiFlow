@@ -68,6 +68,7 @@ export const DeductionsView: React.FC = () => {
   };
 
   const handleUpdateHomeOfficeTier = (method: HomeOfficeDeduction['method'], actualAmount?: number) => {
+    if (method === homeOffice.method && actualAmount === undefined) return;
     const updated: HomeOfficeDeduction = {
       year: currentYear,
       method,

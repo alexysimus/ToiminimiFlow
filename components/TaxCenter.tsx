@@ -84,9 +84,11 @@ export const TaxCenter: React.FC = () => {
   const handleSaveTaxRate = () => {
     const parsed = parseFloat(tempRate.replace(',', '.'));
     if (!isNaN(parsed) && parsed >= 0 && parsed <= 100) {
-      const updated = { ...taxSettings, personalTaxRate: parsed };
-      storageService.saveTaxSettings(updated);
-      setTaxSettings(updated);
+      if (parsed !== taxSettings.personalTaxRate) {
+        const updated = { ...taxSettings, personalTaxRate: parsed };
+        storageService.saveTaxSettings(updated);
+        setTaxSettings(updated);
+      }
       setIsEditingRate(false);
     } else {
       alert("Please enter a valid tax percentage (e.g. 13 or 15.5).");
@@ -94,6 +96,7 @@ export const TaxCenter: React.FC = () => {
   };
 
   const handleVatPeriodChange = (period: TaxSettings['vatPeriod']) => {
+    if (period === taxSettings.vatPeriod) return;
     const updated = { ...taxSettings, vatPeriod: period };
     storageService.saveTaxSettings(updated);
     setTaxSettings(updated);

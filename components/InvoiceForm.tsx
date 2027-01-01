@@ -5,7 +5,7 @@ import { storageService } from '../services/storageService';
 import { generateInvoicePDF } from '../services/pdfService';
 import { formatFinnishCurrency, formatFinnishIban, formatFinnishPercent, formatReferenceNumber, INVOICE_UNIT_OPTIONS } from '../services/formatUtils';
 import { calculateInvoiceItemTotals, calculateInvoiceTotals } from '../services/invoiceCalculations';
-import { calculateRfReference, isFinnishIban, validateIban, validateRfReference, calculateFinnishReference, validateFinnishReference } from '../services/paymentCodeService';
+import { calculateRfReference, isFinnishIban, normalizeIban, validateIban, validateRfReference, calculateFinnishReference, validateFinnishReference } from '../services/paymentCodeService';
 import { inferYearFromFileName } from '../services/receiptFileService';
 import { useArchiveFolder } from '../hooks/useArchiveFolder';
 import { ArchiveFolderBadge } from './ui/ArchiveFolderBadge';
@@ -475,13 +475,13 @@ const InvoiceForm: React.FC = () => {
               <select 
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-base sm:text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#003580] min-h-[44px]"
                 onChange={handleBankSelect}
-                value={businessInfo.bankAccounts.find(b => b.iban === invoice.senderIban)?.id || ''}
+                value={businessInfo.bankAccounts.find(b => normalizeIban(b.iban) === normalizeIban(invoice.senderIban))?.id || ''}
               >
                 {businessInfo.bankAccounts.length === 0 && (
                   <option value="">No saved accounts (add in Business Details)</option>
                 )}
                 {businessInfo.bankAccounts.map(b => (
-                  <option key={b.id} value={b.id}>{b.label} ({b.iban.slice(-4)})</option>
+                  <option key={b.id} value={b.id}>{b.label} ({normalizeIban(b.iban).slice(-4)})</option>
                 ))}
               </select>
             </div>

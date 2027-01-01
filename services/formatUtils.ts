@@ -74,6 +74,39 @@ export const formatFinnishDateRange = (startStr: string, endStr: string): string
 };
 
 /**
+ * Normalize IBAN input to canonical uppercase alphanumeric string (ISO 13616 max 34 chars).
+ */
+export const sanitizeIbanInput = (iban: string): string => {
+  if (!iban) return '';
+  return iban.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 34);
+};
+
+/**
+ * Format IBAN with regular ASCII spaces in 4-character blocks for editable inputs and PDFs.
+ * e.g. "FI2112345600000785" -> "FI21 1234 5600 0007 85"
+ */
+export const formatIbanForInput = (iban: string): string => {
+  const clean = sanitizeIbanInput(iban);
+  return clean.replace(/(.{4})(?=.)/g, '$1 ');
+};
+
+/**
+ * Compute caret index inside a 4-char spaced IBAN string after `alnumCount`
+ * alphanumeric characters.
+ */
+export const caretIndexAfterAlnumCount = (formatted: string, alnumCount: number): number => {
+  if (alnumCount <= 0) return 0;
+  let seen = 0;
+  for (let i = 0; i < formatted.length; i++) {
+    if (/[A-Za-z0-9]/.test(formatted[i])) {
+      seen++;
+      if (seen === alnumCount) return i + 1;
+    }
+  }
+  return formatted.length;
+};
+
+/**
  * Format Finnish IBAN with non-breaking spaces in 4-character blocks
  * e.g. FI21 1234 5600 0007 85
  */

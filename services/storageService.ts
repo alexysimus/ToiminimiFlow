@@ -1,7 +1,7 @@
 import { 
   Invoice, Expense, Customer, BusinessInfo, AuditLogEntry, 
   MileageEntry, HomeOfficeDeduction, SalesSettlement, TaxSettings, 
-  SyncMetadata, MergeResolutionResult 
+  SyncMetadata, MergeResolutionResult, IncomeCalculationMode 
 } from '../types';
 
 const INVOICE_KEY = 'toiminimi_invoices';
@@ -386,6 +386,16 @@ export const storageService = {
     localStorage.setItem(TAX_SETTINGS_KEY, JSON.stringify(updated));
     storageService.addAuditLog('settings', 'tax', 'update', `Tax settings updated: rate ${settings.personalTaxRate}%, period ${settings.vatPeriod}`);
     storageService.incrementDirtyCount();
+  },
+
+  /**
+   * Persist viewing/calculation preference (all_issued vs paid_only) without bumping
+   * updatedAt, writing an audit log, or incrementing dirtyCount.
+   */
+  saveIncomeModePreference: (mode: IncomeCalculationMode): void => {
+    const current = storageService.getTaxSettings();
+    if (current.incomeMode === mode) return;
+    localStorage.setItem(TAX_SETTINGS_KEY, JSON.stringify({ ...current, incomeMode: mode }));
   },
 
   // --- CUSTOMERS ---

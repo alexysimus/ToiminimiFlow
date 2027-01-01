@@ -5,7 +5,7 @@ import { Invoice } from '../types';
 import {
   formatFinnishCurrency,
   formatFinnishDate,
-  formatFinnishIban,
+  formatIbanForInput,
   formatFinnishNumber,
   formatFinnishPercent,
   formatInvoiceUnit,
@@ -133,7 +133,7 @@ export const generateInvoicePDF = async (
   const totals = calculateInvoiceTotals(invoice);
   const payment = getPaymentCodeSummary(invoice);
   const formattedRef = formatReferenceNumber(invoice.referenceNumber);
-  const formattedIban = formatFinnishIban(invoice.senderIban);
+  const formattedIban = formatIbanForInput(invoice.senderIban);
   const isRfRef = payment.referenceType === 'rf';
 
   // --- Title ---

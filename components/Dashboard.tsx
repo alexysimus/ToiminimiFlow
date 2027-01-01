@@ -102,9 +102,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   };
 
   const handleIncomeModeChange = (mode: IncomeCalculationMode) => {
+    if (mode === incomeMode) return;
     setIncomeMode(mode);
     const updated = { ...taxSettings, incomeMode: mode };
-    storageService.saveTaxSettings(updated);
+    storageService.saveIncomeModePreference(mode);
     setTaxSettings(updated);
   };
 

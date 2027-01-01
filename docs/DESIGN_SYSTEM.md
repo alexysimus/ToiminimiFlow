@@ -132,7 +132,7 @@ All numerical, temporal, and financial values must adhere to the Finnish nationa
 | **Dates** | `d.m.yyyy` (`23.10.2026`, `2.2.2026` no leading zero on day/month) | `2026-10-23`, `10/23/2026` | `formatFinnishDate(date)` |
 | **Date Ranges** | `2.10.2026 – 15.1.2027` (en-dash with spaces) | `2.10.2026-15.1.2027` | `formatFinnishDateRange(s, e)` |
 | **Time** | `klo 18.45` or `18.45` (24-hour clock, period separator) | `6:45 PM`, `18:45` | `formatFinnishTime(date)` |
-| **IBAN** | `FI21 1234 5600 0007 85` (4-character space-separated blocks) | `FI2112345600000785` | `formatFinnishIban(iban)` |
+| **IBAN** | `FI21 1234 5600 0007 85` (4-character space-separated blocks) | `FI2112345600000785` | `formatFinnishIban(iban)` (HTML NBSP) / `formatIbanForInput(iban)` (ASCII space for `<input>` & invoice PDFs; stored & encoded unspaced via `sanitizeIbanInput()`) |
 | **Viitenumero / RF** | `12345 67890` (5-digit blocks right-to-left) or `RF18 5390 0754 7034` (4-char blocks) | `1234567890` | `formatReferenceNumber(ref)` |
 
 ---
