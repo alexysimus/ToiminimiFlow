@@ -43,7 +43,7 @@ export const Form5AssistantModal: React.FC<Form5AssistantModalProps> = ({
 
   const modalNode = (
     <div 
-      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-start justify-center p-2.5 sm:p-5 pt-safe overflow-hidden animate-fadeIn"
+      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-start justify-center p-2.5 sm:p-5 pt-[calc(0.625rem_+_env(safe-area-inset-top,0px))] sm:pt-[calc(1.25rem_+_env(safe-area-inset-top,0px))] overflow-hidden animate-fadeIn"
       onClick={onClose}
       role="dialog"
       aria-modal="true"

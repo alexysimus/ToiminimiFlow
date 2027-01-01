@@ -241,7 +241,7 @@ const App: React.FC = () => {
       {/* Main Viewport */}
       <main className="flex-1 overflow-y-auto h-full bg-[#F2F2F7] md:bg-[#F8FAFC]">
         {/* Apple HIG Frosted Top Bar */}
-        <header className="sticky top-0 z-30 ios-glass border-b border-slate-200/70 px-4 md:px-6 py-3 flex items-center justify-between pt-safe">
+        <header className="sticky top-0 z-30 ios-glass border-b border-slate-200/70 px-4 md:px-6 py-3 pt-[calc(0.75rem_+_env(safe-area-inset-top,0px))] flex items-center justify-between">
           <div className="flex items-center space-x-2 text-xs text-slate-600 min-w-0">
             <div className="flex items-center space-x-2 min-w-0">
               <span className="font-bold text-slate-900 text-base sm:text-lg capitalize truncate">
@@ -324,7 +324,7 @@ const App: React.FC = () => {
       </main>
 
       {/* Apple HIG Fixed Mobile Bottom Tab Bar (< 768px) */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 ios-glass border-t border-slate-200/80 px-2 py-1 flex items-center justify-around pb-safe shadow-lg">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 ios-glass border-t border-slate-200/80 px-2 py-1 pb-[calc(0.25rem_+_env(safe-area-inset-bottom,0px))] flex items-center justify-around shadow-lg">
         <MobileTabButton tab={Tab.DASHBOARD} icon={LayoutDashboard} label="Home" />
         <MobileTabButton tab={Tab.INVOICE} icon={FileText} label="Invoices" />
         <MobileTabButton tab={Tab.EXPENSE} icon={Receipt} label="Expenses" />

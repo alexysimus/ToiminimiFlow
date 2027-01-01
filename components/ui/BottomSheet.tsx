@@ -196,7 +196,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
     <div
       className={`fixed inset-0 z-50 flex justify-center transition-opacity duration-200 ${
         isTop 
-          ? 'items-start p-2.5 sm:p-4 md:p-6 pt-safe overflow-hidden animate-fadeIn' 
+          ? 'items-start p-2.5 sm:p-4 md:p-6 pt-[calc(0.625rem_+_env(safe-area-inset-top,0px))] sm:pt-[calc(1rem_+_env(safe-area-inset-top,0px))] md:pt-[calc(1.5rem_+_env(safe-area-inset-top,0px))] overflow-hidden animate-fadeIn' 
           : 'items-end sm:items-center p-0 sm:p-4'
       }`}
       style={{
@@ -285,7 +285,11 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
         <div
           ref={scrollContainerRef}
           onTouchStart={handleContentTouchStart}
-          className="flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 text-slate-800 bg-white pb-safe"
+          className={`flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 text-slate-800 bg-white ${
+            isTop
+              ? 'pb-4 sm:pb-6'
+              : 'pb-[calc(1rem_+_env(safe-area-inset-bottom,0px))] sm:pb-6'
+          }`}
         >
           {children}
         </div>
