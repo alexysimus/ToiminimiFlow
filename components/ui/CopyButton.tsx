@@ -153,7 +153,7 @@ export const CopyButton: React.FC<CopyButtonProps> = ({
       </button>
       <span
         role="status"
-        className="tf-copy-tip absolute -top-8 right-0 z-20 whitespace-nowrap rounded-lg bg-slate-900 px-2 py-1 text-[10px] font-semibold text-white shadow-sm"
+        className="tf-copy-tip absolute -top-8 right-0 z-20 whitespace-nowrap rounded-lg bg-slate-900 px-2 py-1 text-[11px] font-semibold text-white shadow-sm"
       />
     </span>
   );

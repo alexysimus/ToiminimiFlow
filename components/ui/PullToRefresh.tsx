@@ -166,7 +166,7 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({
       {/* Main Content with dynamic downward displacement */}
       <div
         style={{
-          transform: `translate3d(0, ${pullY}px, 0)`,
+          transform: pullY === 0 && !isRefreshing ? 'none' : `translate3d(0, ${pullY}px, 0)`,
           transition: isDraggingRef.current ? 'none' : 'transform 0.28s cubic-bezier(0.16, 1, 0.3, 1)',
         }}
       >

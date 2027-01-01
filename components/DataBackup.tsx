@@ -12,9 +12,10 @@ import { parseAndValidateBackupJson, MAX_BACKUP_FILE_BYTES } from '../services/b
 import { formatFinnishDateTime, formatFinnishCurrency } from '../services/formatUtils';
 import { useArchiveFolder } from '../hooks/useArchiveFolder';
 import { ArchiveFolderBadge } from './ui/ArchiveFolderBadge';
+import { BottomSheet } from './ui/BottomSheet';
 import { SyncMetadata, LedgerSnapshot, SnapshotDiffSummary } from '../types';
 
-const VISIBLE_SNAPSHOT_LIMIT = 5;
+const VISIBLE_SNAPSHOT_LIMIT = 3;
 
 interface DataBackupProps {
   onOpenSnapshotModal?: () => void;
@@ -339,7 +340,7 @@ const DataBackup: React.FC<DataBackupProps> = ({ onOpenSnapshotModal }) => {
     <div className="max-w-4xl mx-auto space-y-4 md:space-y-6 animate-fadeIn pb-16">
       {/* Header */}
       <div className="pb-3 border-b border-slate-200">
-        <span className="text-[10px] font-bold text-[#003580] uppercase tracking-wider block">
+        <span className="text-[11px] font-bold text-[#003580] uppercase tracking-wider block">
           Private &amp; Stored on This Device
         </span>
         <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
@@ -378,7 +379,7 @@ const DataBackup: React.FC<DataBackupProps> = ({ onOpenSnapshotModal }) => {
               <Database size={18} />
             </div>
             <div className="min-w-0">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
                 Current Data
               </span>
               <h2 className="text-base font-bold text-slate-900 tracking-tight truncate">
@@ -443,7 +444,7 @@ const DataBackup: React.FC<DataBackupProps> = ({ onOpenSnapshotModal }) => {
               <History size={17} />
             </div>
             <div className="min-w-0">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-purple-700 block">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-purple-700 block">
                 Saved Restore Points
               </span>
               <h2 className="text-base font-bold text-slate-900 tracking-tight truncate">
@@ -501,7 +502,7 @@ const DataBackup: React.FC<DataBackupProps> = ({ onOpenSnapshotModal }) => {
             <History size={24} className="mx-auto text-slate-300" />
             <div className="space-y-1">
               <p className="font-semibold text-slate-800 text-xs">No snapshots saved yet.</p>
-              <p className="text-[11px] text-slate-500 max-w-sm mx-auto">
+              <p className="text-xs text-slate-500 max-w-sm mx-auto">
                 Save your first snapshot so you can always go back if you make a mistake.
               </p>
             </div>
@@ -544,22 +545,22 @@ const DataBackup: React.FC<DataBackupProps> = ({ onOpenSnapshotModal }) => {
                               {snap.note}
                             </span>
                             {isCurrentHead && (
-                              <span className="px-1.5 py-0.5 rounded bg-blue-50 text-[#003580] border border-blue-200/70 font-bold text-[10px] shrink-0">
+                              <span className="px-1.5 py-0.5 rounded bg-blue-50 text-[#003580] border border-blue-200/70 font-bold text-[11px] shrink-0">
                                 Current
                               </span>
                             )}
                             {snap.isPinned && (
-                              <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-bold text-[10px] shrink-0">
+                              <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 font-bold text-[11px] shrink-0">
                                 Pinned
                               </span>
                             )}
                             {snap.tag === 'auto_safety' && (
-                              <span className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-medium text-[10px] shrink-0">
+                              <span className="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-medium text-[11px] shrink-0">
                                 Safety copy
                               </span>
                             )}
                             {snap.tag === 'merged' && (
-                              <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium text-[10px] shrink-0">
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium text-[11px] shrink-0">
                                 Merged
                               </span>
                             )}
@@ -652,16 +653,16 @@ const DataBackup: React.FC<DataBackupProps> = ({ onOpenSnapshotModal }) => {
                         {/* Itemized changes */}
                         <div className="space-y-1.5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-bold uppercase tracking-wider text-slate-500 text-[10px]">
+                            <span className="font-bold uppercase tracking-wider text-slate-500 text-[11px]">
                               What changed
                             </span>
-                            <span className="font-mono text-[10px] text-slate-400">
+                            <span className="font-mono text-[11px] text-slate-400">
                               ID: #{snap.shortHash}
                             </span>
                           </div>
 
                           {snap.diffSummary.items.length === 0 ? (
-                            <p className="text-slate-500 italic text-[11px]">
+                            <p className="text-slate-500 italic text-xs">
                               No individual item changes recorded for this save.
                             </p>
                           ) : (
@@ -741,11 +742,11 @@ const DataBackup: React.FC<DataBackupProps> = ({ onOpenSnapshotModal }) => {
                 <button
                   type="button"
                   onClick={() => setShowAllSnapshots((prev) => !prev)}
-                  className="text-xs font-semibold text-[#003580] hover:underline min-h-[36px] px-3"
+                  className="text-xs font-semibold text-[#003580] hover:underline min-h-[44px] sm:min-h-[36px] px-3"
                 >
                   {showAllSnapshots
                     ? 'Show fewer'
-                    : `Show ${hiddenCount} older ${plural(hiddenCount, 'snapshot')}`}
+                    : `Show more (${hiddenCount} older)`}
                 </button>
               </div>
             )}
@@ -859,7 +860,7 @@ const DataBackup: React.FC<DataBackupProps> = ({ onOpenSnapshotModal }) => {
             </span>
           </div>
 
-          <p className="text-[11px] text-slate-500 leading-relaxed">
+          <p className="text-xs text-slate-500 leading-relaxed">
             Version History keeps up to {MAX_UNPINNED_SNAPSHOTS} unpinned snapshots automatically. Pinned snapshots are never removed.
           </p>
 
@@ -888,44 +889,43 @@ const DataBackup: React.FC<DataBackupProps> = ({ onOpenSnapshotModal }) => {
         </div>
       </details>
 
-      {/* Smart Merge Selection Modal */}
-      {pendingImportContent && importDiffSummary && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-fadeIn">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 space-y-4 shadow-2xl border border-slate-200">
-            <div className="flex items-start space-x-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                <CheckCircle2 size={20} />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-base font-bold text-slate-900">Backup Ready to Import</h3>
-                {importBadgeText && (
-                  <p className="text-[11px] font-semibold text-emerald-700 truncate">
-                    {importBadgeText}
-                  </p>
-                )}
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {importDiffSummary.totalChanges} {plural(importDiffSummary.totalChanges, 'difference')} found between this device and the backup file.
-                </p>
-              </div>
-            </div>
+      {/* Smart Merge Selection Modal (portaled to viewport top via BottomSheet) */}
+      <BottomSheet
+        isOpen={Boolean(pendingImportContent && importDiffSummary)}
+        onClose={() => {
+          setPendingImportContent(null);
+          setImportDiffSummary(null);
+          setImportBadgeText(null);
+        }}
+        position="top"
+        maxWidthClass="max-w-lg"
+        title="Backup Ready to Import"
+        subtitle={importBadgeText || undefined}
+        icon={<CheckCircle2 size={20} />}
+      >
+        {importDiffSummary && (
+          <div className="space-y-4 text-sm">
+            <p className="text-slate-600 leading-relaxed">
+              {importDiffSummary.totalChanges} {plural(importDiffSummary.totalChanges, 'difference')} found between this device and the backup file.
+            </p>
 
-            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-xs">
-              <span className="font-semibold text-slate-700 block">How would you like to apply this file?</span>
+            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2.5">
+              <span className="font-semibold text-slate-700 block text-xs">How would you like to apply this file?</span>
 
               <div className="space-y-2">
                 <button
                   type="button"
                   onClick={() => handleExecuteMerge('smart_merge')}
-                  className="w-full p-3 bg-white hover:bg-emerald-50/50 border-2 border-emerald-500 rounded-xl text-left transition flex items-start space-x-3 group"
+                  className="w-full p-3 bg-white hover:bg-emerald-50/50 border-2 border-emerald-500 rounded-xl text-left transition flex items-start space-x-3 group min-h-[44px]"
                 >
                   <div className="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
                     <Check size={14} strokeWidth={2.5} />
                   </div>
-                  <div>
-                    <span className="font-bold text-slate-900 block group-hover:text-emerald-800">
+                  <div className="min-w-0">
+                    <span className="font-bold text-slate-900 block group-hover:text-emerald-800 text-sm">
                       Smart Merge (Recommended)
                     </span>
-                    <span className="text-slate-500 text-[11px] block leading-snug">
+                    <span className="text-slate-500 text-xs block leading-snug mt-0.5">
                       Keeps the newest version of each invoice, expense, and setting from both devices. Nothing is overwritten blindly.
                     </span>
                   </div>
@@ -934,16 +934,16 @@ const DataBackup: React.FC<DataBackupProps> = ({ onOpenSnapshotModal }) => {
                 <button
                   type="button"
                   onClick={() => handleExecuteMerge('replace')}
-                  className="w-full p-3 bg-white hover:bg-rose-50/50 border border-slate-200 hover:border-rose-300 rounded-xl text-left transition flex items-start space-x-3 group"
+                  className="w-full p-3 bg-white hover:bg-rose-50/50 border border-slate-200 hover:border-rose-300 rounded-xl text-left transition flex items-start space-x-3 group min-h-[44px]"
                 >
                   <div className="w-6 h-6 rounded-full bg-slate-100 group-hover:bg-rose-100 text-slate-600 group-hover:text-rose-700 flex items-center justify-center shrink-0 mt-0.5">
                     <Layers size={14} />
                   </div>
-                  <div>
-                    <span className="font-bold text-slate-900 block group-hover:text-rose-800">
+                  <div className="min-w-0">
+                    <span className="font-bold text-slate-900 block group-hover:text-rose-800 text-sm">
                       Replace This Device&apos;s Data
                     </span>
-                    <span className="text-slate-500 text-[11px] block leading-snug">
+                    <span className="text-slate-500 text-xs block leading-snug mt-0.5">
                       Overwrites current data with the backup file. A safety copy is saved in Version History first.
                     </span>
                   </div>
@@ -951,7 +951,7 @@ const DataBackup: React.FC<DataBackupProps> = ({ onOpenSnapshotModal }) => {
               </div>
             </div>
 
-            <div className="flex justify-end">
+            <div className="flex justify-end pt-1">
               <button
                 type="button"
                 onClick={() => {
@@ -959,47 +959,65 @@ const DataBackup: React.FC<DataBackupProps> = ({ onOpenSnapshotModal }) => {
                   setImportDiffSummary(null);
                   setImportBadgeText(null);
                 }}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition min-h-[40px]"
+                className="px-4 py-2 text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition min-h-[44px]"
               >
                 Cancel
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </BottomSheet>
 
-      {/* In-App Confirmation Modal (replaces native confirm dialogs) */}
-      {confirmAction && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs animate-fadeIn">
-          <div className="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-2xl border border-slate-200 text-xs">
+      {/* In-App Confirmation Modal (portaled to viewport top via BottomSheet) */}
+      <BottomSheet
+        isOpen={Boolean(confirmAction)}
+        onClose={() => setConfirmAction(null)}
+        position="top"
+        maxWidthClass="max-w-md"
+        title={
+          confirmAction?.type === 'restore'
+            ? 'Restore this snapshot?'
+            : confirmAction?.type === 'delete_snapshot'
+              ? 'Delete snapshot?'
+              : confirmAction?.type === 'purge_deleted'
+                ? 'Clean up deleted item history?'
+                : confirmAction?.type === 'clear_browser'
+                  ? 'Clear data from this browser?'
+                  : ''
+        }
+        icon={
+          confirmAction?.type === 'restore'
+            ? <RotateCcw size={18} />
+            : confirmAction?.type === 'delete_snapshot' || confirmAction?.type === 'purge_deleted'
+              ? <Trash2 size={18} />
+              : <ShieldAlert size={18} />
+        }
+      >
+        {confirmAction && (
+          <div className="space-y-4 text-sm">
             {confirmAction.type === 'restore' && (
               <>
-                <h3 className="text-base font-bold text-slate-900">Restore this snapshot?</h3>
-                <p className="text-slate-600 leading-relaxed">
+                <p className="text-slate-700 leading-relaxed">
                   Go back to <strong>{confirmAction.snapshot.note}</strong> ({formatFinnishDateTime(confirmAction.snapshot.createdAt)})?
                 </p>
-                <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-3">
+                <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3 leading-relaxed">
                   If you have unsaved edits, a safety copy will be saved in Version History automatically first.
                 </p>
               </>
             )}
 
             {confirmAction.type === 'delete_snapshot' && (
-              <>
-                <h3 className="text-base font-bold text-slate-900">Delete snapshot?</h3>
-                <p className="text-slate-600 leading-relaxed">
-                  Remove <strong>{confirmAction.snapshot.note}</strong> ({formatFinnishDateTime(confirmAction.snapshot.createdAt)}) from Version History? Your current bookkeeping data will not be changed.
-                </p>
-              </>
+              <p className="text-slate-700 leading-relaxed">
+                Remove <strong>{confirmAction.snapshot.note}</strong> ({formatFinnishDateTime(confirmAction.snapshot.createdAt)}) from Version History? Your current bookkeeping data will not be changed.
+              </p>
             )}
 
             {confirmAction.type === 'purge_deleted' && (
               <>
-                <h3 className="text-base font-bold text-slate-900">Clean up deleted item history?</h3>
-                <p className="text-slate-600 leading-relaxed">
+                <p className="text-slate-700 leading-relaxed">
                   This permanently removes markers for previously deleted items to free browser storage.
                 </p>
-                <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3 leading-snug">
+                <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3 leading-relaxed">
                   If you merge an older backup from another device later, deleted items could reappear. Only run this after your other devices are synced.
                 </p>
               </>
@@ -1007,8 +1025,7 @@ const DataBackup: React.FC<DataBackupProps> = ({ onOpenSnapshotModal }) => {
 
             {confirmAction.type === 'clear_browser' && (
               <>
-                <h3 className="text-base font-bold text-slate-900">Clear data from this browser?</h3>
-                <p className="text-slate-600 leading-relaxed">
+                <p className="text-slate-700 leading-relaxed">
                   This removes your active invoices, expenses, customers, and settings from this browser. Download a backup file first if you still need them.
                 </p>
                 <label className="flex items-start gap-2.5 p-3 bg-rose-50 border border-rose-200 rounded-xl cursor-pointer">
@@ -1018,7 +1035,7 @@ const DataBackup: React.FC<DataBackupProps> = ({ onOpenSnapshotModal }) => {
                     onChange={(e) => setAlsoClearHistory(e.target.checked)}
                     className="mt-0.5 h-4 w-4 rounded text-rose-600 focus:ring-rose-600 shrink-0"
                   />
-                  <span className="text-[11px] text-rose-900 leading-snug">
+                  <span className="text-xs text-rose-900 leading-snug">
                     <strong>Also delete Version History from this browser</strong>
                     <span className="block text-rose-800/80 mt-0.5">
                       Recommended on shared or public computers so saved snapshots cannot be viewed by the next person.
@@ -1032,14 +1049,14 @@ const DataBackup: React.FC<DataBackupProps> = ({ onOpenSnapshotModal }) => {
               <button
                 type="button"
                 onClick={() => setConfirmAction(null)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl transition min-h-[44px] sm:min-h-[38px]"
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold rounded-xl transition min-h-[44px]"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirmExecute}
-                className={`px-4 py-2 text-white font-semibold rounded-xl transition min-h-[44px] sm:min-h-[38px] ${
+                className={`px-5 py-2 text-white text-sm font-semibold rounded-xl transition min-h-[44px] ${
                   confirmAction.type === 'restore'
                     ? 'bg-[#003580] hover:bg-[#002868]'
                     : 'bg-rose-600 hover:bg-rose-700'
@@ -1055,8 +1072,8 @@ const DataBackup: React.FC<DataBackupProps> = ({ onOpenSnapshotModal }) => {
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </BottomSheet>
     </div>
   );
 };

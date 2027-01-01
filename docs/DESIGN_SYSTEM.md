@@ -45,6 +45,17 @@ The palette is derived directly from the statutory colors of the **Finnish Flag 
   - **Flawless Finnish Diacritics**: Native, balanced optical diacritic positioning for Finnish letters (`ä`, `ö`, `å`, `Ä`, `Ö`, `Å`).
   - **Variable Font Flexibility**: Smooth continuous interpolation from 100 (Thin) to 900 (Black) in a single compact 874 KB font binary.
 
+### Minimum Font Size Scale (Apple HIG Alignment)
+To preserve crisp legibility across phones, laptops, and Finnish diacritics (`ä`, `ö`, `å`), UI text follows Apple iOS HIG's **`11 pt` minimum floor** (Caption 2) mapped to Tailwind utilities:
+
+| UI Role | Tailwind Class | Effective Size | Apple HIG Equivalent | Rule |
+| :--- | :--- | :--- | :--- | :--- |
+| **Eyebrows, badges, table headers, timestamps** | `text-[11px]` | `11 px` | Caption 2 (floor) | Hard minimum - never use `text-[10px]` or smaller anywhere. |
+| **Secondary prose, helper notes, table cells, compact buttons** | `text-xs` | `12 px` | Caption 1 / Footnote | Default for dense bookkeeping metadata and hints. |
+| **Primary UI text, nav links, modal prose, card actions** | `text-sm` | `14 px` | Subhead / Callout | Preferred for dialogs, confirmations, and reading flows. |
+| **Touch form inputs (`<input>`, `<select>`, `<textarea>`)** | `text-base sm:text-sm` (or `sm:text-xs`) | `16 px` mobile | Body / Input | Prevents iOS Safari auto-zoom on focus. |
+| **Section / modal headings** | `text-base` – `text-2xl` | `16–24 px` | Headline / Title | Clear visual hierarchy with tight tracking. |
+
 ### Monospace Typeface: JetBrains Mono
 - **Role**: IBAN bank accounts, Finnish reference numbers (*viitenumero*), Y-tunnus, and currency displays.
 - **Key Feature**: Enables `.tabular-nums` so numbers align vertically without layout jitter when sums update.
@@ -116,8 +127,11 @@ Financial applications become crowded very quickly. To prevent visual fatigue:
 - Long Finnish compound words (*arvonlisäveroilmoitus*, *elinkeinotoiminnan tulos*) or long client addresses easily break card layouts on mobile.
 - `TextReveal` renders clean 1-line or 2-line truncated text on mobile. Tapping it summons an iOS-style translucent floating popover displaying the full text with a 1-tap clipboard copy button.
 
-### 3. Modal Workspaces for Multi-Step Tasks
-- Complex calculations (e.g., Recording POS card batch settlements, consulting the beginner's tax guide, or filing Form 5) are isolated in dedicated `BottomSheet` / modal workspaces, keeping the primary viewport clean.
+### 3. Modal Workspaces & Viewport-Anchored Portals
+- Complex calculations (e.g., Recording POS card batch settlements, consulting the beginner's tax guide, or filing Form 5) and confirmation/restore dialogs are isolated in dedicated `BottomSheet` / modal workspaces, keeping the primary viewport clean.
+- **Portal Requirement**: Every modal, sheet, and dialog MUST render via `createPortal(..., document.body)` (built into `BottomSheet.tsx` and `Form5AssistantModal.tsx`). Never render raw `fixed inset-0` overlays directly inside tab views, because ancestor `transform` layers (such as active pull-to-refresh gestures) trap `position: fixed` elements relative to the full page height instead of the user's current viewport.
+- **Immediate Visibility**: Confirmation, merge, restore, and task dialogs use `BottomSheet` with `position="top"` so they appear at the top of the current viewport without requiring scrolling.
+- **Pull-to-Refresh Guard**: `PullToRefresh.tsx` keeps `transform: none` at rest (`pullY === 0 && !isRefreshing`) so it never creates an unnecessary CSS containing block or compositor layer.
 
 ---
 
@@ -194,7 +208,7 @@ To prevent visual clutter and awkward compound translations:
    - Action buttons like `Save Snapshot` reflect real change state in plain English without exposing Git jargon (`HEAD`, commit hashes, tombstones):
      - **Dirty State (`dirtyCount > 0`)**: Visually prominent with a compact numeric counter (e.g., `Save Snapshot 3` in header, compact `3` pill in sidebar to prevent label truncation).
      - **Clean State (`dirtyCount === 0`)**: Calm status indicator (`Saved`) without redundant technical hashes.
-   - **Compact Version History**: Shows the 5 most recent snapshots as slim expandable rows with SFS 4175 date + time (`d.m.yyyy klo HH.mm`), smart plain-English summaries, `All` / `Pinned` filter chips, and a `Show N older snapshots` toggle. Secondary actions (`Pin to keep`, `Download (.json)`, `Delete`) live inside the expanded row.
+   - **Compact Version History**: Shows the 3 most recent snapshots as slim expandable rows with SFS 4175 date + time (`d.m.yyyy klo HH.mm`), smart plain-English summaries, `All` / `Pinned` filter chips, and a `Show more (N older)` toggle. Secondary actions (`Pin to keep`, `Download (.json)`, `Delete`) live inside the expanded row.
 
 ## 8. Cross-OS Compatibility (iOS, Android, Windows, macOS, Linux)
 

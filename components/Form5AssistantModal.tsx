@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   X, Copy, Check, ExternalLink, HelpCircle, FileSpreadsheet, 
   ShieldCheck, AlertCircle, ArrowUpRight, CheckCircle2, ChevronRight,
@@ -40,10 +41,13 @@ export const Form5AssistantModal: React.FC<Form5AssistantModalProps> = ({
   const deductionPct = formatFinnishPercent(yearRates.entrepreneurDeductionRate * 100);
   const taxableSharePct = formatFinnishPercent((1 - yearRates.entrepreneurDeductionRate) * 100);
 
-  return (
+  const modalNode = (
     <div 
       className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-start justify-center p-2.5 sm:p-5 pt-safe overflow-hidden animate-fadeIn"
       onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Business Tax Return Form 5 Helper (Lomake 5)`}
     >
       <div 
         className="bg-white rounded-2xl w-full sm:max-w-3xl max-h-[92vh] sm:max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden mt-1 sm:mt-4 md:mt-6 animate-in slide-in-from-top-4 duration-200"
@@ -57,7 +61,7 @@ export const Form5AssistantModal: React.FC<Form5AssistantModalProps> = ({
               <FileSpreadsheet size={20} />
             </div>
             <div className="min-w-0">
-              <span className="text-[10px] font-bold text-[#003580] uppercase tracking-wider block truncate">
+              <span className="text-[11px] font-bold text-[#003580] uppercase tracking-wider block truncate">
                 Finnish Tax Administration (Vero) · Tax Year {financialYear}
               </span>
               <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight truncate">
@@ -361,28 +365,28 @@ export const Form5AssistantModal: React.FC<Form5AssistantModalProps> = ({
               <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
                 4. Final Taxable Business Income
               </span>
-              <span className="text-[10px] bg-slate-800 text-emerald-400 font-semibold px-2 py-0.5 rounded self-start sm:self-auto">
+              <span className="text-[11px] bg-slate-800 text-emerald-400 font-semibold px-2 py-0.5 rounded self-start sm:self-auto">
                 Automatic {deductionPct} Entrepreneur Deduction
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div className="p-3 bg-slate-800/80 rounded-xl space-y-1">
-                <span className="text-[10px] text-slate-400 block">Business income before deduction</span>
+                <span className="text-[11px] text-slate-400 block">Business income before deduction</span>
                 <span className="text-base font-bold font-mono tabular-nums text-slate-100">
                   {formatFinnishCurrency(form5.businessResult)}
                 </span>
               </div>
 
               <div className="p-3 bg-slate-800/80 rounded-xl space-y-1">
-                <span className="text-[10px] text-emerald-300 block">Entrepreneur deduction {deductionPct} (Yrittäjävähennys)</span>
+                <span className="text-[11px] text-emerald-300 block">Entrepreneur deduction {deductionPct} (Yrittäjävähennys)</span>
                 <span className="text-base font-bold font-mono tabular-nums text-emerald-400">
                   - {formatFinnishCurrency(form5.yrittajaVahennys)}
                 </span>
               </div>
 
               <div className="p-3 bg-slate-800/80 rounded-xl space-y-1 border border-emerald-500/30">
-                <span className="text-[10px] text-slate-300 font-semibold block">Taxable Business Income ({taxableSharePct})</span>
+                <span className="text-[11px] text-slate-300 font-semibold block">Taxable Business Income ({taxableSharePct})</span>
                 <span className="text-base font-bold font-mono tabular-nums text-white">
                   {formatFinnishCurrency(form5.taxableBusinessIncome)}
                 </span>
@@ -435,4 +439,6 @@ export const Form5AssistantModal: React.FC<Form5AssistantModalProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 };

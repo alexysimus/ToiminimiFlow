@@ -293,19 +293,19 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
               </div>
               <div className="min-w-0 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[10px] uppercase font-bold tracking-wider opacity-70">
+                  <span className="text-[11px] uppercase font-bold tracking-wider opacity-70">
                     Tax Calendar · Due Date Reminder
                   </span>
                   {isOverdue ? (
-                    <span className="text-[10px] font-bold text-rose-700 bg-rose-100/80 px-2 py-0.5 rounded">
+                    <span className="text-[11px] font-bold text-rose-700 bg-rose-100/80 px-2 py-0.5 rounded">
                       Overdue ({Math.abs(daysRemaining)} days ago)
                     </span>
                   ) : isDueSoon ? (
-                    <span className="text-[10px] font-bold text-amber-800 bg-amber-100/80 px-2 py-0.5 rounded">
+                    <span className="text-[11px] font-bold text-amber-800 bg-amber-100/80 px-2 py-0.5 rounded">
                       Due soon · {daysRemaining} days left
                     </span>
                   ) : (
-                    <span className="text-[10px] font-medium text-slate-500">
+                    <span className="text-[11px] font-medium text-slate-500">
                       {daysRemaining} days remaining
                     </span>
                   )}
@@ -372,7 +372,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-6 shadow-xs space-y-4 sm:space-y-6">
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div className="min-w-0">
-            <span className="text-[10px] font-bold text-[#003580] uppercase tracking-wider block">
+            <span className="text-[11px] font-bold text-[#003580] uppercase tracking-wider block">
               Tax Year 1.1.{currentYear} - 31.12.{currentYear} · Verohallinto Rules
             </span>
             <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight truncate">Toiminimi Tax Safe</h2>
@@ -788,7 +788,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           {activeTab === 'invoices' && (
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-400 uppercase text-[10px] font-semibold tracking-wider">
+                <tr className="border-b border-slate-200 text-slate-400 uppercase text-[11px] font-semibold tracking-wider">
                   <th className="py-3 px-4">Invoice</th>
                   <th className="py-3 px-4">Customer</th>
                   <th className="py-3 px-4">Due Date</th>
@@ -828,7 +828,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                         <td className="py-3.5 px-4 text-center">
                           <button
                             onClick={(e) => handleTogglePaid(e, inv)}
-                            className={`px-2.5 py-1 rounded-full text-[10px] font-bold transition min-h-[28px] ${
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition min-h-[28px] ${
                               inv.isPaid 
                                 ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' 
                                 : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
@@ -878,7 +878,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           {activeTab === 'expenses' && (
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-400 uppercase text-[10px] font-semibold tracking-wider">
+                <tr className="border-b border-slate-200 text-slate-400 uppercase text-[11px] font-semibold tracking-wider">
                   <th className="py-3 px-4">Payment Date</th>
                   <th className="py-3 px-4">Description</th>
                   <th className="py-3 px-4">Category</th>
@@ -949,7 +949,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           {activeTab === 'settlements' && (
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-400 uppercase text-[10px] font-semibold tracking-wider">
+                <tr className="border-b border-slate-200 text-slate-400 uppercase text-[11px] font-semibold tracking-wider">
                   <th className="py-3 px-4">Date</th>
                   <th className="py-3 px-4">Payment Gateway</th>
                   <th className="py-3 px-4">Description</th>
@@ -1212,7 +1212,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                   {/* Big Number Card */}
                   <div className="p-4 bg-[#EDF4FC] rounded-2xl border border-[#BFDBFE] flex items-center justify-between">
                     <div className="space-y-1">
-                      <span className="text-[10px] font-bold text-[#003580] uppercase tracking-wider block">Total Amount Due</span>
+                      <span className="text-[11px] font-bold text-[#003580] uppercase tracking-wider block">Total Amount Due</span>
                       <div className="text-2xl font-bold font-mono text-[#003580] tabular-nums">
                         {formatFinnishCurrency(gross)}
                       </div>
@@ -1268,7 +1268,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
 
                   {/* Line Items Breakdown */}
                   <div className="space-y-2">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Line Items ({inv.items.length})</span>
+                    <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Line Items ({inv.items.length})</span>
                     <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
                       {inv.items.map((item, idx) => {
                         const lineTotals = calculateInvoiceItemTotals(item, invTotals.vatIncluded);
@@ -1276,7 +1276,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                         <div key={idx} className="p-3 flex justify-between items-start text-xs">
                           <div className="min-w-0 pr-2">
                             <span className="font-semibold text-slate-800 block truncate">{item.description}</span>
-                            <span className="text-[10px] text-slate-500">{item.quantity} {formatInvoiceUnit(item.unit)} · VAT {formatFinnishPercent(item.vatRate)}</span>
+                            <span className="text-[11px] text-slate-500">{item.quantity} {formatInvoiceUnit(item.unit)} · VAT {formatFinnishPercent(item.vatRate)}</span>
                           </div>
                           <span className="font-mono font-bold text-slate-900 tabular-nums whitespace-nowrap">
                             {formatFinnishCurrency(lineTotals.grossTotal)}
@@ -1319,7 +1319,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                 <div className="space-y-4 text-xs">
                   <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex items-center justify-between">
                     <div>
-                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Total Amount</span>
+                      <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Total Amount</span>
                       <div className="text-2xl font-bold font-mono text-slate-900 tabular-nums">
                         {formatFinnishCurrency(total)}
                       </div>
@@ -1328,13 +1328,13 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                   </div>
 
                   <div className="space-y-2">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Expense Line Items</span>
+                    <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Expense Line Items</span>
                     <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
                       {exp.items.map((i, idx) => (
                         <div key={idx} className="p-3 flex justify-between items-center text-xs">
                           <div>
                             <span className="font-semibold text-slate-800 block">{i.description}</span>
-                            <span className="text-[10px] text-slate-500">{i.category} · VAT {i.vatRate || 25.5}%</span>
+                            <span className="text-[11px] text-slate-500">{i.category} · VAT {i.vatRate || 25.5}%</span>
                           </div>
                           <span className="font-mono font-bold text-slate-900 tabular-nums">
                             {formatFinnishCurrency(i.amount)}
@@ -1347,8 +1347,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                   {exp.receiptUrl && (
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Receipt Voucher</span>
-                        <span className="text-[10px] text-slate-400 font-mono">0 MB stored</span>
+                        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">Receipt Voucher</span>
+                        <span className="text-[11px] text-slate-400 font-mono">0 MB stored</span>
                       </div>
                       <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
                         <div className="flex items-center space-x-2 min-w-0">
@@ -1435,7 +1435,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                 <div className="space-y-4 text-xs">
                   <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-200 flex items-center justify-between">
                     <div>
-                      <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider block">Net Payout to Bank</span>
+                      <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider block">Net Payout to Bank</span>
                       <div className="text-2xl font-bold font-mono text-emerald-700 tabular-nums">
                         {formatFinnishCurrency(s.netAmount)}
                       </div>

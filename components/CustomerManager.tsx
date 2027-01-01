@@ -52,7 +52,7 @@ const CustomerManager: React.FC = () => {
     <div className="space-y-4 md:space-y-6 animate-fadeIn max-w-5xl mx-auto pb-12">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
         <div>
-          <span className="text-[10px] font-bold text-[#003580] uppercase tracking-wider block">
+          <span className="text-[11px] font-bold text-[#003580] uppercase tracking-wider block">
             Customer Directory
           </span>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">

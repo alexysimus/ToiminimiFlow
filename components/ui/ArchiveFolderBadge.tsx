@@ -107,7 +107,7 @@ export const ArchiveFolderBadge: React.FC<ArchiveFolderBadgeProps> = ({
           <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
           <FolderOpen size={13} className="shrink-0" />
           <span className="truncate max-w-[140px]">{status.dirName}</span>
-          <span className="text-[10px] font-medium text-emerald-700/80 hidden sm:inline shrink-0">
+          <span className="text-[11px] font-medium text-emerald-700/80 hidden sm:inline shrink-0">
             {layoutInfo.shortLabel}
           </span>
         </button>
@@ -160,7 +160,7 @@ export const ArchiveFolderBadge: React.FC<ArchiveFolderBadgeProps> = ({
             {status.state === 'connected' ? <FolderOpen size={18} /> : <Folder size={18} />}
           </div>
           <div className="min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#003580] block">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#003580] block">
               One Shared Local Folder · Invoices, Receipts & Backups
             </span>
             <h3 className="text-base font-bold text-slate-900 tracking-tight truncate">
@@ -324,15 +324,15 @@ export const ArchiveFolderBadge: React.FC<ArchiveFolderBadgeProps> = ({
           <>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
               <div className="p-2.5 bg-white border border-slate-200/80 rounded-lg">
-                <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Invoice PDFs</span>
+                <span className="text-[11px] uppercase tracking-wider font-bold text-slate-400 block">Invoice PDFs</span>
                 <code className="text-[11px] font-semibold text-slate-800 break-all">{layoutInfo.invoicesPath}</code>
               </div>
               <div className="p-2.5 bg-white border border-slate-200/80 rounded-lg">
-                <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Expense Receipts</span>
+                <span className="text-[11px] uppercase tracking-wider font-bold text-slate-400 block">Expense Receipts</span>
                 <code className="text-[11px] font-semibold text-slate-800 break-all">{layoutInfo.receiptsPath}</code>
               </div>
               <div className="p-2.5 bg-white border border-slate-200/80 rounded-lg">
-                <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">JSON Backups</span>
+                <span className="text-[11px] uppercase tracking-wider font-bold text-slate-400 block">JSON Backups</span>
                 <code className="text-[11px] font-semibold text-slate-800 break-all">{layoutInfo.backupsPath}</code>
               </div>
             </div>

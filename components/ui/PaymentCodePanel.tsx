@@ -143,7 +143,7 @@ export const PaymentCodePanel: React.FC<PaymentCodePanelProps> = ({ invoice }) =
         </div>
 
         <span
-          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold ${
+          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${
             summary.isFinnish
               ? 'bg-blue-100 text-[#003580]'
               : 'bg-emerald-100 text-emerald-800'
@@ -190,7 +190,7 @@ export const PaymentCodePanel: React.FC<PaymentCodePanelProps> = ({ invoice }) =
               Enter valid IBAN &amp; account holder to preview QR
             </div>
           )}
-          <span className="text-[10px] font-medium text-slate-500 text-center max-w-[144px]">
+          <span className="text-[11px] font-medium text-slate-500 text-center max-w-[144px]">
             Scan with EU banking app
           </span>
         </div>
@@ -203,7 +203,7 @@ export const PaymentCodePanel: React.FC<PaymentCodePanelProps> = ({ invoice }) =
               className="flex items-center justify-between gap-2 bg-white rounded-xl border border-slate-200/80 pl-3 pr-1.5 py-1 min-w-0"
             >
               <div className="min-w-0 py-1">
-                <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                   {row.label}
                 </span>
                 <span
@@ -228,10 +228,10 @@ export const PaymentCodePanel: React.FC<PaymentCodePanelProps> = ({ invoice }) =
       {summary.isFinnish && summary.finnishBarcode54 && summary.finnishCode128 && (
         <div className="pt-3 border-t border-slate-200 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[10px] font-bold text-[#003580] uppercase tracking-wider">
+            <span className="text-[11px] font-bold text-[#003580] uppercase tracking-wider">
               Finnish Bank Barcode (Pankkiviivakoodi · Code-128C)
             </span>
-            <span className="text-[10px] text-slate-500 font-mono">
+            <span className="text-[11px] text-slate-500 font-mono">
               v{summary.finnishBarcode54[0]} · 54 digits
             </span>
           </div>
@@ -248,12 +248,12 @@ export const PaymentCodePanel: React.FC<PaymentCodePanelProps> = ({ invoice }) =
               <path d={barcodePathData} fill="#000000" />
             </svg>
           </div>
-          <p className="text-[10px] text-slate-500">
+          <p className="text-[11px] text-slate-500">
             For optical phone scanning, zoom in on screen, download the PDF (exact 105 mm Finanssiala spec), or copy the 54-digit string below.
           </p>
           <div className="flex items-center justify-between gap-2 bg-white rounded-xl border border-slate-200/80 pl-3 pr-1.5 py-1 min-w-0">
             <div className="min-w-0 py-1">
-              <span className="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              <span className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Virtual Bar Code (Virtuaaliviivakoodi)
               </span>
               <span
@@ -281,7 +281,7 @@ export const PaymentCodePanel: React.FC<PaymentCodePanelProps> = ({ invoice }) =
           <summary className="cursor-pointer font-semibold text-slate-600 hover:text-[#003580] min-h-[36px] flex items-center select-none">
             Raw EPC069-12 QR payload ({summary.epcBytes} / 331 bytes)
           </summary>
-          <pre className="mt-2 p-3 bg-white rounded-xl border border-slate-200 font-mono text-[10px] leading-relaxed text-slate-700 overflow-x-auto whitespace-pre">
+          <pre className="mt-2 p-3 bg-white rounded-xl border border-slate-200 font-mono text-[11px] leading-relaxed text-slate-700 overflow-x-auto whitespace-pre">
             {summary.epcPayload}
           </pre>
         </details>

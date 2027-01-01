@@ -421,7 +421,7 @@ const InvoiceForm: React.FC = () => {
                     ? 'RF Reference (ISO 11649)'
                     : 'Reference Number (Viitenumero)'}
                 </label>
-                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[10px] font-semibold">
+                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-semibold">
                   <button
                     type="button"
                     onClick={() => {
@@ -464,7 +464,7 @@ const InvoiceForm: React.FC = () => {
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-base sm:text-sm font-mono font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#003580] min-h-[44px]"
               />
               {invoice.referenceNumber && (
-                <p className="mt-1 text-[10px] font-mono text-slate-500">
+                <p className="mt-1 text-[11px] font-mono text-slate-500">
                   Formatted: {formatReferenceNumber(invoice.referenceNumber)}
                 </p>
               )}

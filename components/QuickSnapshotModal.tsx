@@ -208,7 +208,7 @@ export const QuickSnapshotModal: React.FC<QuickSnapshotModalProps> = ({
                 <p className="text-rose-900 font-semibold leading-snug">
                   Discard {changeCount} unsaved {plural(changeCount, 'change')} and go back to your save from {formatFinnishDateTime(headSnapshot.createdAt)}?
                 </p>
-                <p className="text-[11px] text-rose-800/80">
+                <p className="text-xs text-rose-800/80">
                   A safety copy of your current edits will be kept in Version History just in case.
                 </p>
                 <div className="flex items-center justify-end gap-2 pt-1">
@@ -346,7 +346,7 @@ export const QuickSnapshotModal: React.FC<QuickSnapshotModalProps> = ({
                   </span>
                 </label>
               ) : archiveStatus.state === 'needs_permission' ? (
-                <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
                   Reconnect folder ({archiveStatus.dirName}) in Backup &amp; Export to also save a file copy on disk.
                 </p>
               ) : null}

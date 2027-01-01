@@ -272,7 +272,7 @@ export const DeductionsView: React.FC = () => {
                 <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-slate-200 text-slate-400 uppercase text-[10px] font-semibold">
+                      <tr className="border-b border-slate-200 text-slate-400 uppercase text-[11px] font-semibold">
                         <th className="py-2.5 px-3">Date</th>
                         <th className="py-2.5 px-3">Route</th>
                         <th className="py-2.5 px-3">Purpose</th>
@@ -398,7 +398,7 @@ const tripDeduction = trip.kilometers * ((trip.ratePerKm || tripRates.mileageRat
                   <Check size={12} />
                 </div>
               )}
-              <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#003580] block">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#003580] block">
                 Tier 1 · Full-Time
               </span>
               <div className="text-xl sm:text-2xl font-bold font-mono text-slate-900 tabular-nums">
@@ -422,7 +422,7 @@ const tripDeduction = trip.kilometers * ((trip.ratePerKm || tripRates.mileageRat
                   <Check size={12} />
                 </div>
               )}
-              <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-600 block">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 block">
                 Tier 2 · Regular Part-Time
               </span>
               <div className="text-xl sm:text-2xl font-bold font-mono text-slate-900 tabular-nums">
@@ -446,7 +446,7 @@ const tripDeduction = trip.kilometers * ((trip.ratePerKm || tripRates.mileageRat
                   <Check size={12} />
                 </div>
               )}
-              <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
                 Tier 3 · Occasional
               </span>
               <div className="text-xl sm:text-2xl font-bold font-mono text-slate-900 tabular-nums">
@@ -483,7 +483,7 @@ const tripDeduction = trip.kilometers * ((trip.ratePerKm || tripRates.mileageRat
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl space-y-1">
-              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
                 Statutory YEL Minimum ({currentYear})
               </span>
               <div className="text-xl font-bold font-mono text-slate-900 tabular-nums">
@@ -495,7 +495,7 @@ const tripDeduction = trip.kilometers * ((trip.ratePerKm || tripRates.mileageRat
             </div>
 
             <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl space-y-1">
-              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
                 Unemployment Security Threshold ({currentYear})
               </span>
               <div className="text-xl font-bold font-mono text-slate-900 tabular-nums">

@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 interface BottomSheetProps {
@@ -191,7 +192,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   const backdropOpacity = Math.max(0.08, 1 - Math.min(1, Math.abs(dragY) / 320));
   const isTop = position === 'top';
 
-  return (
+  const sheetNode = (
     <div
       className={`fixed inset-0 z-50 flex justify-center transition-opacity duration-200 ${
         isTop 
@@ -204,6 +205,9 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
         WebkitBackdropFilter: 'blur(4px)',
       }}
       onClick={triggerClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title || 'Dialog'}
     >
       <div
         ref={sheetRef}
@@ -288,4 +292,6 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(sheetNode, document.body) : sheetNode;
 };

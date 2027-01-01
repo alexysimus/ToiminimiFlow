@@ -114,7 +114,7 @@ export const TaxCenter: React.FC = () => {
       <div className="bg-white rounded-2xl border border-slate-200/80 p-5 md:p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1 min-w-0">
           <div className="flex items-center space-x-2">
-            <span className="text-[10px] font-bold text-[#003580] bg-[#EDF4FC] px-2 py-0.5 rounded uppercase tracking-wider">
+            <span className="text-[11px] font-bold text-[#003580] bg-[#EDF4FC] px-2 py-0.5 rounded uppercase tracking-wider">
               Finnish Tax Administration (Vero) Compliant · {currentYear}
             </span>
           </div>
@@ -285,7 +285,7 @@ export const TaxCenter: React.FC = () => {
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 text-slate-400 font-semibold uppercase text-[10px] tracking-wider">
+              <tr className="border-b border-slate-200 text-slate-400 font-semibold uppercase text-[11px] tracking-wider">
                 <th className="py-3 px-4">Obligation / Return</th>
                 <th className="py-3 px-4">Due Date</th>
                 <th className="py-3 px-4 text-right">Estimated Tax</th>
@@ -310,15 +310,15 @@ export const TaxCenter: React.FC = () => {
                       </div>
                       <div className="mt-1 flex items-center space-x-1">
                         {isOverdue ? (
-                          <span className="text-[10px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded">
+                          <span className="text-[11px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded">
                             Overdue
                           </span>
                         ) : isDueSoon ? (
-                          <span className="text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded">
+                          <span className="text-[11px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded">
                             Due soon · {daysRemaining} d
                           </span>
                         ) : (
-                          <span className="text-[10px] font-medium text-slate-500">
+                          <span className="text-[11px] font-medium text-slate-500">
                             {daysRemaining} days left
                           </span>
                         )}

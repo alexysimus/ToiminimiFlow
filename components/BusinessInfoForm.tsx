@@ -143,7 +143,7 @@ const BusinessInfoForm: React.FC = () => {
     <div className="max-w-4xl mx-auto space-y-4 md:space-y-6 animate-fadeIn pb-12">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
         <div>
-          <span className="text-[10px] font-bold text-[#003580] uppercase tracking-wider block">
+          <span className="text-[11px] font-bold text-[#003580] uppercase tracking-wider block">
             Business Profile & Tax Settings
           </span>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
@@ -317,13 +317,13 @@ const BusinessInfoForm: React.FC = () => {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-bold text-slate-700">Account Details</span>
                     {ibanValid && isFi && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-100 text-[#003580] text-[10px] font-bold">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-100 text-[#003580] text-[11px] font-bold">
                         <Barcode size={11} />
                         FI IBAN: Finnish Barcode + SEPA QR
                       </span>
                     )}
                     {ibanValid && !isFi && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
                         <QrCode size={11} />
                         Non-FI SEPA IBAN ({country}): EU SEPA QR (EPC069-12) + RF ref
                       </span>
@@ -352,7 +352,7 @@ const BusinessInfoForm: React.FC = () => {
                     <label htmlFor={`bank-holder-${acc.id}`} className="block text-xs font-semibold text-slate-600 mb-1">
                       Account Holder Name (VoP)
                     </label>
-                    <span id={`bank-holder-hint-${acc.id}`} className="block text-[10px] text-slate-500 mb-1">
+                    <span id={`bank-holder-hint-${acc.id}`} className="block text-[11px] text-slate-500 mb-1">
                       Optional. Match exact registered bank name for EU Verification of Payee.
                     </span>
                     <input 
